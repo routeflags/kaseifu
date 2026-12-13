@@ -31,10 +31,10 @@ These flags are accepted by every subcommand.
 Two consequences matter for scripts:
 
 - `--format json` is the only way to get JSON from `organize`, `move`,
-  `cluster`, `upload`, `undo`, `doctor`, `config`, `auth`, `setup`, `uninstall`,
-  `completions --install`, `skill install`, `skill check`, `policy add` and
-  `policy list`; piped `auto` gives their text form. `skill show` prints the
-  embedded file itself, so `--format` does not apply to it.
+  `cluster`, `upload`, `duplicates`, `undo`, `doctor`, `config`, `auth`,
+  `setup`, `uninstall`, `completions --install`, `skill install`, `skill check`,
+  `policy add` and `policy list`; piped `auto` gives their text form. `skill
+  show` prints the embedded file itself, so `--format` does not apply to it.
 - `inspect`, `classify` and the hidden `discover` print JSON whenever the rich
   view is off, so `kaseifu inspect FILE | jq .` needs no flag.
 
@@ -51,7 +51,7 @@ whole walk.
 |---|---|
 | 0 | Success, and every verdict a read-only command reports: REVIEW, LEAVE, "nothing to undo", "not configured". |
 | 1 | The command failed: an error before it could report, a batch that left files behind, a `--to` refusal, a stale `skill` copy. |
-| 2 | Usage error from the argument parser: unknown subcommand or flag, missing required argument, conflicting flags. |
+| 2 | Usage error from the argument parser: unknown subcommand or flag, missing required argument, conflicting flags. `duplicates` also exits 2 for an anchor that cannot be compared at all: a missing path, a folder, a symbolic link, or a zero-byte file without `--include-empty`. |
 | 3 | `skill check` only: no file at the path at all (see [cli/skill.md](cli/skill.md)). |
 
 A REVIEW verdict is not a failure: `organize` and `classify` exit 0 after
@@ -68,6 +68,7 @@ reported in the output but the exit code stays 0.
 | `move` | Move files or folders into a directory you name. No decision. | [cli/move.md](cli/move.md) |
 | `cluster` | File one directory's flat files into the folders they belong in. | [cli/cluster.md](cli/cluster.md) |
 | `upload` | Send files or folders to Amazon S3, leaving the local copy in place. | [cli/upload.md](cli/upload.md) |
+| `duplicates` | Find a file's copies and, with `--execute`, move the extras to the Trash. | [cli/duplicates.md](cli/duplicates.md) |
 | `undo` | Reverse journaled moves, newest first, or one batch. | [cli/undo.md](cli/undo.md) |
 | `watch` | Organize files that appear in watched directories. | [cli/watch.md](cli/watch.md) |
 | `label` | Propose and apply a content-based name (alias: `rename`). | [cli/label.md](cli/label.md) |

@@ -30,6 +30,7 @@ Nothing moves unless a command is told to move.
 | `watch` | `--execute` |
 | `move` | `--execute` |
 | `cluster` | `--execute` |
+| `duplicates` | `--execute`; the only move it makes is to the Trash, and it asks first when there is a terminal |
 | `upload` | `--execute`; the dry run sends nothing and reads no credential |
 | `label` | `--execute` |
 | `undo` | **immediately**: reversing a journaled move is the command's purpose |
@@ -94,6 +95,25 @@ no credential, builds no client and sends nothing, and it prints the bucket, the
 key, the size, the content type and, when the flag or the environment gave one,
 the region (a region that lives only in the AWS configuration is resolved by the
 SDK at transfer time). kaseifu does not create buckets.
+
+## Moving a copy to the Trash (`duplicates`)
+
+**kaseifu never deletes a file. `duplicates --execute` moves a confirmed copy to
+the Trash, and `undo` can bring it back.** There is no unlink and no permanent
+delete anywhere in the product; the only removal kaseifu has is macOS's own
+`NSFileManager.trashItemAtURL`, reached through the Swift bridge (issue #69).
+
+| Rule | Behaviour |
+|---|---|
+| The anchor | The file named on the command line is never moved, never deleted, never written. |
+| What counts as a copy | Size, then `dev` + `ino` (a hard link is the same file, not a copy), then SHA-256. A size match whose bytes differ is not reported. |
+| Stale index | Every candidate's size is read again from the filesystem; a size that no longer matches is dropped before a byte is read. |
+| Protected paths | A copy inside the macOS Library trees, a system tree, a cache or temporary area, the Trash or index areas, or another user's home folder is reported as `protected` and never moved. The same rules decide what the walk does not enter. |
+| Symbolic links | Never followed, in the walk or at a candidate; a link candidate is `skipped`. |
+| Before each move | Size, modification time and SHA-256 are taken again. A file that changed since it was hashed is skipped with that reason and the other copies still move. |
+| Journal | A `trash` row is written **before** the move, with the original path as the source; the path the Trash chose is stored after the call returns, and only then is the row marked successful. `undo` reverses it like a move. |
+| A build without the Swift bridge | `--execute` refuses before reading a file, and names the reason. No hand-written Trash exists as a fallback. |
+| Without a terminal | `--execute` moves nothing unless `--yes` is passed. |
 
 ## Local processing and logs
 
@@ -187,6 +207,7 @@ classifier views.
 | Operation | Flag |
 |---|---|
 | Move or rename a user file | `--execute` |
+| Move a confirmed copy to the Trash | `duplicates --execute` (asks first; `--yes` answers for a run without a terminal) |
 | Delete the journal and the undo history | `uninstall --purge --execute` |
 | Delete the stored API key | `auth remove-key` or `uninstall --remove-key`, after a confirmation (`--yes` skips it) |
 | Replace a modified skill copy | `skill install --write --force` |

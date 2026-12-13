@@ -81,7 +81,14 @@ pub const PENDING_STALE_AFTER_SECS: i64 = 3600;
 pub struct HistoryEntry {
     pub id: String,
     pub timestamp: String,
-    /// `"move"` or `"undo"`.
+    /// `"move"`, `"undo"`, `"mkdir"` or `"trash"`.
+    ///
+    /// `move` and `undo` were the first two (a move and its reversal); `mkdir`
+    /// arrived with `cluster --create-dir` (issue #25), and `trash` with
+    /// `duplicates --execute` (issue #69), which moves a confirmed copy to the
+    /// Trash instead of renaming it. A `trash` row carries the file's original
+    /// path in `source_path` and the path the Trash gave it in
+    /// `destination_path`, which is the same shape an `undo` reads.
     pub operation: String,
     pub source_path: String,
     pub destination_path: String,
@@ -150,7 +157,7 @@ impl OperationHistory {
 /// rides on the same insert so the row shape never depends on the caller).
 #[derive(Debug, Clone, Copy)]
 pub struct PendingRecord<'a> {
-    /// `"move"` or `"undo"`.
+    /// `"move"`, `"undo"`, `"trash"` (or another word the same table reads).
     pub operation: &'a str,
     /// Where the file is now.
     pub source: &'a Path,
@@ -278,6 +285,41 @@ impl OperationHistory {
         Ok(())
     }
 
+    /// Record a move to the Trash **before** it happens (issue #69).
+    ///
+    /// The row is a `trash` operation: `source_path` is where the file is now
+    /// and `destination_path` is left empty, because the Trash is what decides
+    /// the path it will use (it de-collides a name that is already there).
+    /// [`set_trash_destination`](OperationHistory::set_trash_destination) stores
+    /// the answer and [`mark_success`](OperationHistory::mark_success) closes the
+    /// row; a row that never got a destination stays `pending`, which is what
+    /// `undo` and `doctor` already report.
+    ///
+    /// No schema change: `destination_path` is TEXT and empty is a value.
+    pub fn record_trash_pending(&self, source: &Path) -> Result<String> {
+        let id = new_operation_id();
+        let source = journaled_path(source);
+        self.conn.execute(
+            "INSERT INTO operations
+                (id, timestamp, operation, source_path, destination_path, result)
+             VALUES (?1, ?2, 'trash', ?3, '', 'pending')",
+            rusqlite::params![id, now(), source.to_string_lossy()],
+        )?;
+        Ok(id)
+    }
+
+    /// Store the path the Trash gave a file, once the move returned.
+    ///
+    /// Additive and used only by the `trash` path: nothing rewrites the
+    /// destination of a `move` row, and no schema changes.
+    pub fn set_trash_destination(&self, id: &str, trash_path: &Path) -> Result<()> {
+        self.conn.execute(
+            "UPDATE operations SET destination_path = ?2 WHERE id = ?1",
+            rusqlite::params![id, journaled_path(trash_path).to_string_lossy()],
+        )?;
+        Ok(())
+    }
+
     /// Most recent successful, not-yet-undone move.
     pub fn last_successful_move(&self) -> Result<Option<HistoryEntry>> {
         let mut statement = self.conn.prepare(
@@ -285,6 +327,29 @@ impl OperationHistory {
                     candidate_id, confidence, margin, result, error, undone_at, batch_id, kind
              FROM operations
              WHERE operation = 'move' AND result = 'success' AND undone_at IS NULL
+             ORDER BY rowid DESC
+             LIMIT 1",
+        )?;
+        let mut rows = statement.query([])?;
+        match rows.next()? {
+            Some(row) => Ok(Some(row_to_entry(row)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// Most recent successful, not-yet-undone row that `undo` can reverse.
+    ///
+    /// A `move` row and a `trash` row are reversed the same way - the file at
+    /// `destination_path` goes back to `source_path` - so both are in this one
+    /// queue, newest first. A journal that holds no `trash` row answers exactly
+    /// what [`last_successful_move`](OperationHistory::last_successful_move)
+    /// answers, so every existing undo behaves as it did (issue #69).
+    pub fn last_undoable_entry(&self) -> Result<Option<HistoryEntry>> {
+        let mut statement = self.conn.prepare(
+            "SELECT id, timestamp, operation, source_path, destination_path,
+                    candidate_id, confidence, margin, result, error, undone_at, batch_id, kind
+             FROM operations
+             WHERE operation IN ('move', 'trash') AND result = 'success' AND undone_at IS NULL
              ORDER BY rowid DESC
              LIMIT 1",
         )?;

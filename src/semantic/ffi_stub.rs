@@ -61,6 +61,19 @@ pub unsafe extern "C" fn kaseifu_video_perceive(video_path: *const c_char) -> *m
     unavailable_perception(video_path)
 }
 
+/// Trash JSON: this build has no Swift bridge, so there is no Trash to move a
+/// file to. The answer is an explicit refusal rather than a hand-written delete:
+/// the platform's own `NSFileManager.trashItemAtURL` is the one place a Trash is
+/// implemented (issue #69), so a build without it refuses and says why.
+///
+/// # Safety
+/// `file_path` must be null or a valid NUL-terminated string, and the returned
+/// pointer must be freed exactly once with [`kaseifu_fm_free_result`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kaseifu_trash_item(file_path: *const c_char) -> *mut c_char {
+    unavailable_perception(file_path)
+}
+
 /// One `status:error` envelope with the build's reason (and the path as
 /// detail, so a caller can tell which target was refused).
 fn unavailable_perception(path: *const c_char) -> *mut c_char {

@@ -693,7 +693,6 @@ fn v095_the_swift_bridge_reads_videos_read_only_and_bounded() {
     for forbidden in [
         "AVAssetWriter",
         "CGImageDestination",
-        "FileManager",
         "writeToFile",
         "AVAssetReader",
         "write(",
@@ -703,6 +702,13 @@ fn v095_the_swift_bridge_reads_videos_read_only_and_bounded() {
             "the bridge must not contain {forbidden}"
         );
     }
+    // One write in the whole bridge, and it is the Trash move (issue #69): the
+    // video path still writes nothing, and no second `FileManager` use exists.
+    assert_eq!(
+        source.matches("FileManager.default").count(),
+        1,
+        "the only FileManager use is moving a file to the Trash"
+    );
     // One allocation rule for every string that crosses the boundary and one
     // label recipe shared by the image path and every video frame.
     assert_eq!(

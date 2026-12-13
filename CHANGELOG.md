@@ -9,6 +9,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`kaseifu duplicates` finds a file's copies and moves the extras to the Trash
+  (issue #69).** It takes one file - the anchor, which is never moved - and
+  compares every candidate by size, then by device and inode (a hard link is the
+  same file, not a copy), then by SHA-256, so only a byte-identical file is a
+  copy and a size match with different bytes is not reported at all. Two sources
+  answer by default: the Spotlight index, asked once for the exact size with no
+  scope so every indexed local volume replies, and a walk of the home directory
+  (or each `--root`) for the copy the index has not seen yet - measured on this
+  Mac, a file written in `$HOME` was still missing from a size query after 60 s,
+  so `--index-only` exists, is faster, and says in its own output that it may
+  have missed a copy. Candidates are merged by path, and a candidate whose size
+  changed since the index was written is dropped before it is read. A file of
+  the anchor's size inside a macOS Library tree, a system tree, a cache or
+  temporary area, the Trash or index areas, or another user's home folder is
+  reported as `protected` and is neither read nor moved; a symbolic link is
+  `skipped` and never followed; the walk
+  does not enter those trees and says how many it passed. `--execute` is the
+  only path that touches a file, it asks one question on a terminal and moves
+  nothing without `--yes` when there is none, and it re-checks size, modification
+  time and SHA-256 immediately before each move, so a file rewritten after it was
+  hashed is skipped with that reason while the other copies still move. The move
+  is macOS's own `NSFileManager.trashItemAtURL` through the existing Swift bridge
+  (`kaseifu_trash_item`), never an unlink: the journal gets a `trash` row before
+  the move and the path the Trash chose afterwards, because the Trash is what
+  de-collides a name, and `undo` brings the file back from that path to where it
+  was and refuses if something is there again. A build without the Swift bridge
+  refuses `--execute` and names the reason instead of falling back to a
+  hand-written delete. Exit codes: 0 for a report or a clean run, 1 for an
+  unreadable candidate, a refused move, or `--execute` without `--yes` and
+  without a terminal, 2 for a usage error (a missing anchor, a folder, a symbolic
+  link, or a zero-byte anchor without `--include-empty`).
+  `src/duplicates/{mod.rs,scan.rs,identity.rs,trash.rs}`,
+  `src/presentation/renderers/duplicates.rs`, `src/main.rs`,
+  `src/platform/macos/spotlight.rs`, `src/storage/history.rs`,
+  `src/operations/undo.rs`, `swift/kaseifu_fm_bridge.swift`,
+  `src/semantic/{ffi.rs,ffi_stub.rs}`, `tests/v146_duplicates_test.rs`.
+
 - **`kaseifu upload` sends files and folders to Amazon S3 and leaves the local
   copy in place (issue #68).** Every destination kaseifu had until now was a
   local directory; the only path off the machine was the Jev request, which
@@ -36,6 +73,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   skill all state. `src/upload/{mod.rs,plan.rs,s3.rs}`,
   `src/presentation/renderers/upload.rs`, `src/main.rs`,
   `tests/v145_upload_s3_test.rs`.
+
+### Changed
+
+- The safety declaration is now "kaseifu never deletes a file: `duplicates
+  --execute` moves a confirmed copy to the Trash, and `undo` can bring it back",
+  in the README, the safety reference and both copies of the agent skill. No
+  other command's behaviour changed.
+- The `--format` help sentence lists `duplicates` among the commands that support
+  `--format json`, and the test that pins that sentence follows it.
 
 ## [0.17.0] - 2026-12-12
 

@@ -122,6 +122,7 @@ does rename videos.
 | `organize`, `move` | Decide and, with `--execute`, move one file or folder; or move files into a directory with no decision and no classifier |
 | `cluster` | File a directory's flat files into the folders they belong in |
 | `upload` | Send files or folders to Amazon S3 (dry run by default; the local copy stays) |
+| `duplicates` | Find a file's copies across local volumes and, with `--execute`, move the extras to the Trash |
 | `label` | Propose a content-based name (dry run by default) |
 | `watch` | Watch directories and organize changed files automatically |
 | `undo` | Restore files moved by earlier runs, newest first |
@@ -140,7 +141,7 @@ AI agents: read the [Kaseifu agent skill](.github/skills/kaseifu/SKILL.md) befor
 | If you want to | Read |
 |---|---|
 | Install, upgrade or remove kaseifu | [Installation](documents/guides/installation.md) |
-| Classify, organize, group, label, watch, upload or undo | [Usage](documents/guides/usage.md) |
+| Classify, organize, group, label, watch, upload, find duplicates or undo | [Usage](documents/guides/usage.md) |
 | Set the API key, configure roots or write a repository policy | [Configuration](documents/guides/configuration.md) |
 | Fix a missing candidate, an auth error or a build error | [Troubleshooting](documents/guides/troubleshooting.md) |
 | Look up an option, default or JSON field | [CLI reference](documents/reference/cli.md) |
@@ -154,6 +155,7 @@ AI agents: read the [Kaseifu agent skill](.github/skills/kaseifu/SKILL.md) befor
 ## Safety
 
 - **Dry run by default.** Nothing moves unless you pass `--execute`.
+- **kaseifu never deletes a file.** `duplicates --execute` moves a confirmed copy to the Trash, and `undo` can bring it back; no command has an unlink, and the anchor you name with `duplicates` is never moved.
 - **Validated candidates only.** Jev chooses from directories the local app discovered — it cannot invent destinations.
 - **Journaled moves.** Every executed move is recorded in a SQLite database, and `undo` reverses it.
 - **Collision detection.** If a file already exists at the destination, the move is refused and flagged for review.

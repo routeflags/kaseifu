@@ -495,9 +495,32 @@ fn v094_the_swift_bridge_perceives_read_only_and_bounded() {
         !source.contains("CGImageDestination"),
         "perception never writes"
     );
+    assert!(!source.contains("writeToFile"), "perception never writes");
+    // The bridge has exactly one filesystem write, and it is the one the owner
+    // asked for (issue #69): move a file to the Trash. No API that deletes,
+    // creates or rewrites a file may appear, `FileManager` may appear in that one
+    // function only, and the call it makes is `trashItem`.
+    for forbidden in [
+        "removeItem",
+        "createFile",
+        "copyItem",
+        "moveItem",
+        "replaceItemAt",
+        "createDirectory",
+    ] {
+        assert!(
+            !source.contains(forbidden),
+            "the only write is the Trash move, so {forbidden} must not appear"
+        );
+    }
+    assert_eq!(
+        source.matches("FileManager.default").count(),
+        1,
+        "the one write is the Trash move and it is the only FileManager use"
+    );
     assert!(
-        !source.contains("writeToFile") && !source.contains("FileManager"),
-        "perception never writes"
+        source.contains("trashItem(at: url, resultingItemURL: &resulting)"),
+        "the Trash move is NSFileManager.trashItemAtURL, never a hand-written delete"
     );
     // One allocation rule for every string that crosses the boundary.
     assert_eq!(

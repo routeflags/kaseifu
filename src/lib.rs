@@ -28,6 +28,7 @@ pub mod config;
 pub mod context;
 pub mod discovery;
 pub mod doctor;
+pub mod duplicates;
 pub mod models;
 pub mod normalize;
 pub mod operations;

@@ -121,6 +121,36 @@ pub fn search(query: &str, limit: usize) -> Result<Vec<String>> {
     search_in(query, limit, &default_roots())
 }
 
+/// The `mdfind` query for one exact file size (`kMDItemFSSize == 1234567`).
+///
+/// It is a pure function so the query can be asserted without starting a
+/// process, exactly like [`search_arguments`]. Used by `duplicates`, which looks
+/// for candidates by size before it reads any byte.
+pub fn size_query(size: u64) -> String {
+    format!("kMDItemFSSize == {size}")
+}
+
+/// [`search`] with **no** `-onlyin` scope: every indexed local volume.
+///
+/// This is the one call that reaches outside the home directory, and it exists
+/// because "every copy of this file" cannot stop at the home (issue #69). A
+/// network volume is not indexed locally, so it stays out.
+pub fn search_all_local(query: &str, limit: usize) -> Result<Vec<String>> {
+    search_all_local_with(query, limit, run_mdfind)
+}
+
+/// [`search_all_local`] with an injectable runner (`query`, scope, limit).
+///
+/// The seam is the same one [`search_in_with`] offers and for the same reason: a
+/// test asserts the invocation without reading the developer's index. The scope
+/// is always `None` here, which is what `mdfind` reads as "no `-onlyin`".
+pub fn search_all_local_with<F>(query: &str, limit: usize, run: F) -> Result<Vec<String>>
+where
+    F: Fn(&str, Option<&Path>, usize) -> Result<Vec<String>>,
+{
+    run(query, None, limit)
+}
+
 /// The roots a search is scoped to when the caller names none.
 ///
 /// The user's home directory: an index also holds `/System`, `/Applications`
@@ -215,4 +245,35 @@ fn run_mdfind(query: &str, root: Option<&Path>, limit: usize) -> Result<Vec<Stri
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     Ok(stdout.lines().take(limit).map(ToOwned::to_owned).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_size_query_names_the_size_and_nothing_else() {
+        assert_eq!(size_query(0), "kMDItemFSSize == 0");
+        assert_eq!(size_query(1234567), "kMDItemFSSize == 1234567");
+    }
+
+    #[test]
+    fn the_unscoped_search_passes_no_onlyin() {
+        // The acceptance for issue #69 is that "every indexed local volume"
+        // really is one call with no scope: a test that ran `mdfind` would read
+        // the developer's index, so the invocation is what is asserted.
+        let seen = std::cell::RefCell::new(Vec::<(String, Option<PathBuf>, usize)>::new());
+        let hits = search_all_local_with("kMDItemFSSize == 8", 10, |query, root, limit| {
+            seen.borrow_mut()
+                .push((query.to_string(), root.map(Path::to_path_buf), limit));
+            Ok(vec!["/a.bin".to_string()])
+        })
+        .expect("ran");
+        assert_eq!(hits, vec!["/a.bin".to_string()]);
+        let seen = seen.into_inner();
+        assert_eq!(seen.len(), 1, "one call, no per-root loop: {seen:?}");
+        assert_eq!(seen[0].0, "kMDItemFSSize == 8");
+        assert_eq!(seen[0].1, None, "no -onlyin scope");
+        assert_eq!(seen[0].2, 10);
+    }
 }

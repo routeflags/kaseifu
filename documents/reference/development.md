@@ -96,6 +96,7 @@ src/
 ├── config/              # User TOML, resolution order, storage paths
 ├── context/             # Phase 1 observation (FileContext)
 ├── discovery/           # Phase 3 candidate discovery
+├── duplicates/          # Copies of one file: identity, scan, Trash (issue #69)
 ├── models/              # Shared data types
 ├── normalize/           # Phase 2 normalization
 ├── operations/          # Phase 5 plan, mover, organize, select, relocate, undo

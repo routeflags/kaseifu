@@ -19,11 +19,11 @@ use kaseifu::models::candidate::CandidateOrigin;
 use kaseifu::models::decision::DecisionContext;
 use kaseifu::operations::{checkout, mover, organize, plan, relocate, select as select_ops, undo};
 use kaseifu::platform::macos::fsevents;
-use kaseifu::platform::macos::spotlight::scoped_search;
+use kaseifu::platform::macos::spotlight::{scoped_search, search_all_local};
 use kaseifu::presentation::renderers::{
-    classify as classify_view, discover as discover_view, generic, inspect as inspect_view,
-    organize as organize_view, policy as policy_view, select as select_view, skill as skill_view,
-    uninstall as uninstall_view, upload as upload_view,
+    classify as classify_view, discover as discover_view, duplicates as duplicates_view, generic,
+    inspect as inspect_view, organize as organize_view, policy as policy_view,
+    select as select_view, skill as skill_view, uninstall as uninstall_view, upload as upload_view,
 };
 use kaseifu::presentation::{OutputFormat, resolve_mode};
 use kaseifu::rename::{
@@ -73,9 +73,9 @@ struct Cli {
     /// Output format for commands with structured output.
     ///
     /// `json` applies to inspect, classify, organize, move, cluster, upload,
-    /// doctor, setup, auth, config, completions --install, uninstall, undo,
-    /// skill install, skill check, policy add and policy list. `watch` emits
-    /// one JSON object per line with --format json.
+    /// duplicates, doctor, setup, auth, config, completions --install, uninstall,
+    /// undo, skill install, skill check, policy add and policy list. `watch`
+    /// emits one JSON object per line with --format json.
     #[arg(long, global = true, value_enum, default_value_t = OutputFormat::Auto)]
     format: OutputFormat,
     /// Override the Jev endpoint URL (highest priority).
@@ -379,13 +379,73 @@ enum Commands {
     ///
     /// Reverses the last successful move; `--last N` reverses up to N moves.
     /// `--batch <id>` reverses exactly the moves of one rename batch (the id
-    /// a batch prints when it applies). The original location must be free:
-    /// a collision stops the undo instead of overwriting anything.
+    /// a batch prints when it applies). A file that `duplicates --execute` moved
+    /// to the Trash is reversed the same way: it comes back from the Trash to
+    /// its original path. The original location must be free: a collision stops
+    /// the undo instead of overwriting anything.
     Undo {
         #[arg(long, conflicts_with = "batch")]
         last: Option<usize>,
         #[arg(long, value_name = "ID")]
         batch: Option<String>,
+    },
+
+    /// Find a file's copies and move the extras to the Trash (report by default).
+    ///
+    /// One file is named and stays where it is: it is never moved, and it is the
+    /// bytes every other file is compared against. A candidate is compared by
+    /// size, then by device and inode (a hard link is the same file, not a
+    /// copy), then by SHA-256; only a file whose bytes match is a copy.
+    ///
+    /// Two sources answer, both on by default. The Spotlight index is asked for
+    /// the file's exact size with no scope, so every indexed local volume
+    /// answers; the walk covers a copy the index has not seen yet (measured: a
+    /// file written in the home was still missing from a size query after a
+    /// minute), by default the home directory, with --root naming more. The two
+    /// answers are merged by path, so a copy either source found is reported
+    /// once. --index-only turns the walk off and says so in the output.
+    ///
+    /// Nothing moves without --execute. A copy inside a tree kaseifu never takes
+    /// a file out of (the macOS Library trees, system trees, caches and
+    /// temporary areas, the Trash, another user's home) is reported as protected
+    /// and never moved; a symbolic link is never followed. The move itself is
+    /// the platform's own Trash: the file lands in the Trash, not in nothing, and
+    /// `kaseifu undo` brings it back to where it was.
+    ///
+    /// --execute asks before it moves anything when there is a terminal. Without
+    /// a terminal it moves nothing unless --yes is passed. Before each move the
+    /// file's size, modification time and SHA-256 are taken again: a file that
+    /// changed since it was hashed is skipped with that reason and the other
+    /// copies still move.
+    ///
+    /// A zero-byte file is out of scope by default, because every empty file is
+    /// byte-identical to every other; --include-empty includes it.
+    ///
+    /// Exit codes: 0 when the report ran (copies found or not) or every move
+    /// succeeded, 1 when something failed (an unreadable candidate, a refused
+    /// move, no --yes without a terminal), 2 when the command line is wrong.
+    Duplicates {
+        /// The file to compare against. It is never moved.
+        #[arg(value_name = "FILE")]
+        file: PathBuf,
+        /// Move the identical copies to the Trash (default is a report).
+        #[arg(long, conflicts_with = "dry_run")]
+        execute: bool,
+        /// Ask for a report explicitly (the default; cannot be combined with --execute).
+        #[arg(long)]
+        dry_run: bool,
+        /// Ask the Spotlight index only and skip the walk (faster, and it misses copies).
+        #[arg(long = "index-only")]
+        index_only: bool,
+        /// Directory the walk covers (repeatable; the default is the home directory).
+        #[arg(long = "root", value_name = "DIR", num_args = 1..)]
+        roots: Vec<PathBuf>,
+        /// Include a zero-byte file as the file to compare against.
+        #[arg(long = "include-empty")]
+        include_empty: bool,
+        /// Skip the confirmation when --execute runs without a terminal.
+        #[arg(long)]
+        yes: bool,
     },
 
     /// List candidate destination directories for one file (diagnostic view).
@@ -703,6 +763,19 @@ async fn main() -> std::process::ExitCode {
     match run().await {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
+            // A command line that cannot run as given is a usage error, which
+            // every shell already knows as exit code 2 (clap answers the same
+            // way for an unknown flag). `duplicates` decides four of them
+            // itself - a missing anchor, a folder, a symbolic link, and an
+            // empty anchor without `--include-empty` - so the code has to be
+            // stated here rather than only by clap.
+            if error
+                .downcast_ref::<kaseifu::duplicates::UsageError>()
+                .is_some()
+            {
+                eprintln!("Error: {error}");
+                return std::process::ExitCode::from(2);
+            }
             // The same `Error: ...` block and exit code the runtime prints for
             // a `Result` main, followed by one line of next-step advice when the
             // failure is a known shape.
@@ -749,9 +822,6 @@ async fn dispatch(
     let Some(cmd) = command else {
         return handle_usage(format);
     };
-    if is_support_command(&cmd) {
-        return dispatch_support(cmd, format, overrides).await;
-    }
     match cmd {
         Commands::Inspect { path, all, verbose } => handle_inspect(&path, all, verbose, format),
         Commands::Organize {
@@ -790,6 +860,26 @@ async fn dispatch(
         } => handle_watch(&paths, execute, dry_run, &roots, format, overrides).await,
         Commands::Rename(boxed) => handle_rename(*boxed, format).await,
         Commands::Undo { last, batch } => handle_undo(last, batch.as_deref(), format),
+        Commands::Duplicates {
+            file,
+            execute,
+            dry_run,
+            index_only,
+            roots,
+            include_empty,
+            yes,
+        } => handle_duplicates(
+            &file,
+            DuplicatesFlags {
+                execute,
+                dry_run,
+                index_only,
+                roots,
+                include_empty,
+                yes,
+            },
+            format,
+        ),
         Commands::Move {
             paths,
             to,
@@ -874,21 +964,16 @@ async fn dispatch(
         }
         Commands::Skill { action } => handle_skill(action, format),
         Commands::Policy { action } => handle_policy(action, format),
-        _ => unreachable!("support commands route through dispatch_support"),
+        // The environment and setup commands are the ones `dispatch_support`
+        // owns (split out so this match stays small). Naming them in the match
+        // keeps it exhaustive, so no arm has to claim `unreachable`.
+        support @ (Commands::Setup { .. }
+        | Commands::Auth { .. }
+        | Commands::Config { .. }
+        | Commands::Doctor { .. }
+        | Commands::Uninstall { .. }
+        | Commands::Completions { .. }) => dispatch_support(support, format, overrides).await,
     }
-}
-
-/// True for the environment and setup commands (handled by `dispatch_support`).
-fn is_support_command(cmd: &Commands) -> bool {
-    matches!(
-        cmd,
-        Commands::Setup { .. }
-            | Commands::Auth { .. }
-            | Commands::Config { .. }
-            | Commands::Doctor { .. }
-            | Commands::Uninstall { .. }
-            | Commands::Completions { .. }
-    )
 }
 
 /// Setup and environment commands (split out so `dispatch` stays small).
@@ -1886,6 +1971,143 @@ async fn handle_upload(
         anyhow::bail!("{failed} of {files} files cannot be uploaded");
     }
     Ok(())
+}
+
+/// The parsed `duplicates` flags, grouped so the handler stays readable.
+struct DuplicatesFlags {
+    execute: bool,
+    dry_run: bool,
+    index_only: bool,
+    roots: Vec<PathBuf>,
+    include_empty: bool,
+    yes: bool,
+}
+
+/// The question `--execute` asks on a terminal.
+const DUPLICATES_CONFIRM: &str = "Move these identical copies to the Trash?";
+
+/// Why `--execute` moved nothing when there was no terminal to ask on.
+const DUPLICATES_NO_TERMINAL: &str =
+    "there is no terminal to ask on; pass --yes to move the copies without asking";
+
+/// Why `--execute` moved nothing when the question was answered no.
+const DUPLICATES_DECLINED: &str = "the confirmation was declined";
+
+/// `duplicates`: find a file's copies and move the extras to the Trash
+/// (issue #69).
+///
+/// The scan is complete before the first file moves, so the report is the whole
+/// plan, the answer to the confirmation question is one answer, and a run that
+/// failed somewhere states every reason it has. `--execute` is the only path
+/// that touches a file, and the only mutation is a move to the Trash.
+fn handle_duplicates(file: &Path, flags: DuplicatesFlags, format: OutputFormat) -> Result<()> {
+    let executed = flags.execute && !flags.dry_run;
+    // A build without the Swift bridge has no Trash at all: refuse before the
+    // anchor is read, so nothing can be moved and nothing is half-done. A
+    // hand-written Trash is not a fallback (the owner's reason for bridging the
+    // platform's own API).
+    if executed && !kaseifu::duplicates::trash::bridge_available() {
+        anyhow::bail!(kaseifu::duplicates::trash::STUB_REFUSAL);
+    }
+    let options = kaseifu::duplicates::Options {
+        anchor: file.to_path_buf(),
+        index_only: flags.index_only,
+        roots: flags.roots,
+        include_empty: flags.include_empty,
+    };
+    let index = |query: &str| -> std::result::Result<Vec<PathBuf>, String> {
+        search_all_local(query, kaseifu::duplicates::MAX_INDEX_CANDIDATES)
+            .map(|hits| hits.into_iter().map(PathBuf::from).collect())
+            .map_err(|error| format!("the Spotlight index could not be asked: {error}"))
+    };
+    let walk = |roots: &[PathBuf], size: u64| kaseifu::duplicates::scan::walk_roots(roots, size);
+    let trash = |path: &Path| kaseifu::duplicates::trash::move_to_trash(path);
+    let deps = kaseifu::duplicates::Deps {
+        index: &index,
+        walk: &walk,
+        trash: &trash,
+    };
+    let mut scan = match kaseifu::duplicates::scan(&options, &deps) {
+        Ok(scan) => scan,
+        Err(error) => return Err(anyhow::Error::new(error)),
+    };
+    let hold = duplicates_hold(executed, flags.yes, scan.movable().count())?;
+    if executed && hold.is_none() {
+        let history = OperationHistory::open(journal_path())?;
+        kaseifu::duplicates::trash_copies(&mut scan, &deps, &history);
+    }
+    let context = duplicates_view::ReportContext {
+        executed: executed && hold.is_none(),
+        hold,
+    };
+    emit_report(
+        format,
+        "KASEIFU / DUPLICATES",
+        &duplicates_view::report_lines(&scan, &context),
+        &duplicates_view::report_json(&scan, &context).to_string(),
+    );
+    if let Some(hold) = hold {
+        anyhow::bail!("nothing was moved: {hold}");
+    }
+    match duplicates_failure_summary(&scan) {
+        Some(summary) => anyhow::bail!("{summary}"),
+        None => Ok(()),
+    }
+}
+
+/// Ask before moving, when there is a person to ask.
+///
+/// The answer `None` means "go ahead": `--yes` says so without asking, and a
+/// terminal answers the one question. A run without a terminal never waits for
+/// input: it moves nothing and names the flag that would (the same shape as
+/// `uninstall --purge`).
+fn duplicates_hold(executed: bool, yes: bool, copies: usize) -> Result<Option<&'static str>> {
+    if !executed || yes {
+        return Ok(None);
+    }
+    if !std::io::stdin().is_terminal() {
+        return Ok(Some(DUPLICATES_NO_TERMINAL));
+    }
+    let question = format!("{DUPLICATES_CONFIRM} ({copies} files)");
+    if prompt::confirm(&question, false)? {
+        Ok(None)
+    } else {
+        Ok(Some(DUPLICATES_DECLINED))
+    }
+}
+
+/// One line naming what failed, or `None` when the run is clean.
+///
+/// Every reason is already in the report; this is the exit code's sentence.
+fn duplicates_failure_summary(scan: &kaseifu::duplicates::Scan) -> Option<String> {
+    let mut reasons: Vec<String> = Vec::new();
+    let unreadable = scan.count(kaseifu::duplicates::CopyState::Unreadable);
+    if unreadable > 0 {
+        reasons.push(format!(
+            "{} could not be read",
+            counted(unreadable, "candidate", "candidates")
+        ));
+    }
+    let not_moved = scan
+        .copies
+        .iter()
+        .filter(|copy| copy.action == kaseifu::duplicates::Action::Failed)
+        .count();
+    if not_moved > 0 {
+        reasons.push(format!(
+            "{} not moved",
+            counted(not_moved, "copy", "copies")
+        ));
+    }
+    if scan.sources.index_error.is_some() {
+        reasons.push("the Spotlight index could not be asked".to_string());
+    }
+    (!reasons.is_empty()).then(|| reasons.join("; "))
+}
+
+/// `1 candidate` / `2 candidates` (the summary never says "1 candidates").
+fn counted(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
 }
 
 /// `cluster`: file a directory's flat files into the folders they belong in

@@ -1,5 +1,6 @@
 pub mod classify;
 pub mod discover;
+pub mod duplicates;
 pub mod explain;
 pub mod generic;
 pub mod inspect;

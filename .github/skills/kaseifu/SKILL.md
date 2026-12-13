@@ -3,11 +3,12 @@ name: kaseifu
 description: |
   Local file organization on macOS. Use it when a file or folder must be
   classified, renamed or moved to its proper place, when a moved file must be
-  put back, or when someone asks where a file belongs. kaseifu observes
-  Spotlight metadata, the surrounding folder and on-device model output, then
-  proposes; it moves and renames nothing unless --execute is passed, and it
-  sends file bytes off the machine only with `upload --execute`. Reports have
-  JSON for parsing, and `kaseifu skill check` keeps copies of this file honest.
+  put back, when the copies of a file must be found and the extras cleared away,
+  or when someone asks where a file belongs. kaseifu observes Spotlight
+  metadata, the surrounding folder and on-device model output, then proposes; it
+  moves and renames nothing unless --execute is passed, and it sends file bytes
+  off the machine only with `upload --execute`. Reports have JSON for parsing,
+  and `kaseifu skill check` keeps copies of this file honest.
 ---
 
 # kaseifu
@@ -27,7 +28,8 @@ decision is inspectable before it happens, and the move is reversible after.
 
 1. `--execute` is the only path that changes the owner's files. Ask the owner
    before the first execute run, and show the dry run instead of asserting what
-   would happen.
+   would happen. The one removal kaseifu offers is `duplicates --execute`, and it
+   moves a file to the Trash rather than deleting it.
 2. `upload --execute` is the only path that sends the owner's file bytes off the
    machine, to the bucket they name. Get the owner's permission before it, and
    show the dry run instead of asserting what would be sent.
@@ -238,6 +240,49 @@ and it reads no credential and sends nothing.
   never deletes an uploaded object: removing what was sent is a manual step in
   the bucket.
 
+## Finding a file's copies and moving the extras to the Trash
+
+```sh
+kaseifu duplicates ~/Downloads/report.pdf                  # report, nothing moves
+kaseifu duplicates ~/Downloads/report.pdf --index-only     # index only: faster, misses copies
+kaseifu duplicates ~/Downloads/report.pdf --root /Volumes/Archive
+kaseifu duplicates ~/Downloads/report.pdf --execute        # asks first, then the Trash
+kaseifu duplicates ~/Downloads/report.pdf --execute --yes  # for a run without a terminal
+kaseifu undo                                               # brings a trashed copy back
+```
+
+One file is named and is the **anchor**: it is never moved and never deleted.
+Two sources answer by default - the Spotlight index for the file's exact size
+across every indexed local volume, and a walk of the home directory (or of each
+`--root`) - because the index misses a file that was just written (measured: a
+file in `$HOME` was still missing from a size query after 60 s). `--index-only`
+skips the walk and says so in the output. The first run over a home directory
+takes minutes (218 s measured); a second run over the same tree is much faster.
+
+What each answer is, and what may be moved:
+
+| State | Meaning | Movable |
+|---|---|---|
+| `identical` | Size and SHA-256 match the anchor. | Yes, with `--execute`. |
+| `protected` | A file of the anchor's size inside a macOS Library tree, a system tree, a cache or temporary area, the Trash or index areas, or another user's home folder; it is neither read nor moved. | No |
+| `linked` | The same file as the anchor under another name (same `dev` + `ino`); a hard link stores no second copy. | No |
+| `unreadable` | The size matched and the bytes could not be read. | No, and the run exits 1 |
+| `skipped` | A symbolic link, which is never followed. | No |
+
+A file whose size matches and whose bytes differ is not a copy and is not
+listed; a candidate whose size changed since the index was written is dropped
+before it is read. Before each move the size, modification time and SHA-256 are
+taken again, so a file rewritten after it was hashed is skipped with that reason
+and the other copies still move. On a terminal `--execute` asks one question;
+without a terminal it moves nothing unless `--yes` is passed. A zero-byte file
+needs `--include-empty`.
+
+**The move is to the Trash, never a delete.** The journal gets a `trash` row
+before the move and the path the Trash chose afterwards, so `undo` puts the file
+back where it was and refuses if something else is there now. A build without
+the Swift bridge has no Trash and refuses `--execute` instead of falling back to
+a hand-written delete.
+
 ## Repository policy (`.kaseifu.toml`)
 
 A repository can commit placement rules next to its code. kaseifu reads the
@@ -354,7 +399,9 @@ that already hold a copy (a new one is `--to`).
 - macOS only: the observation layer is macOS-specific.
 - Video files are not classified by `organize` (the containers are accepted by
   `label`).
-- kaseifu never deletes files, and never touches a file it did not move.
+- kaseifu never deletes a file: `duplicates --execute` moves a confirmed copy to
+  the Trash, `undo` can bring it back, and no command has an unlink. kaseifu also
+  never touches a file it did not move.
 - The only network calls go to the configured Jev endpoint, the bucket named by
   `upload --execute`, plus the explicit `--check-connection` probes. There is no
   telemetry.

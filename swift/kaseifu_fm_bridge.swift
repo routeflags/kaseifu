@@ -1,19 +1,25 @@
 // kaseifu Apple-bridge (C ABI).
 //
-// This is the only Swift in the repository. It owns exactly four things:
+// This is the only Swift in the repository. It owns exactly five things:
 //
 // 1. the C ABI entry points (`kaseifu_fm_*`, `kaseifu_vision_perceive`,
-//    `kaseifu_video_perceive`),
+//    `kaseifu_video_perceive`, `kaseifu_trash_item`),
 // 2. the Apple Foundation Models call (availability, prompt, guided answer),
 // 3. the Apple Vision perception call (Phase 5b) for one image path,
 // 4. the AVFoundation video perception (Phase 6): metadata plus a bounded set
-//    of representative frames, classified with the same Vision recipe.
+//    of representative frames, classified with the same Vision recipe,
+// 5. the one filesystem write kaseifu has: moving a file to the user's Trash.
 //
-// It never writes to the filesystem, SQLite or the journal: those stay in
-// Rust. The only files it reads are the image or video paths Rust hands it
-// through `kaseifu_vision_perceive` / `kaseifu_video_perceive`, opened
-// read-only (ImageIO, AVFoundation). A video is never re-encoded, and no
-// frame is ever written to disk.
+// It never writes to SQLite or to the journal: those stay in Rust. The one
+// exception to "this bridge reads and never writes" is `kaseifu_trash_item`,
+// and it exists for a reason: kaseifu has no delete, and the only removal it
+// offers is the platform's own `NSFileManager.trashItemAtURL`, which knows how
+// to pick the per-volume Trash, de-collide a name that is already there and
+// record what a restore needs. Re-implementing that in Rust would be a second,
+// hand-written Trash - the owner's stated reason for bridging the SDK instead
+// (issue #69). The paths it reads are the image, video or file paths Rust hands
+// it; a video is never re-encoded, no frame is written to disk, and nothing here
+// can delete a file.
 //
 // Threading and ownership contract (mirrored by the Rust wrapper):
 //
@@ -21,10 +27,12 @@
 //   callback is then invoked **exactly once**, on an arbitrary thread, possibly
 //   before `generate` returns. A non-zero return means the callback is never
 //   invoked.
-// - `kaseifu_vision_perceive` and `kaseifu_video_perceive` answer
-//   synchronously with a heap string; they never call back and never throw.
+// - `kaseifu_vision_perceive`, `kaseifu_video_perceive` and
+//   `kaseifu_trash_item` answer synchronously with a heap string; they never
+//   call back and never throw.
 // - The callback receives a heap string it owns and must pass to
-//   `kaseifu_fm_free_result`; perception strings are freed the same way.
+//   `kaseifu_fm_free_result`; perception and Trash strings are freed the same
+//   way.
 // - `kaseifu_fm_destroy` waits for the active generation to finish (bounded
 //   grace period) and never invokes the callback after it returns.
 // - Errors never cross the boundary as exceptions: every failure becomes an
@@ -467,6 +475,53 @@ public func kaseifu_video_perceive(_ videoPath: UnsafePointer<CChar>?) -> Unsafe
         return kfString(kfPerceptionError(kind: "invalid-output", detail: "a null video path"))
     }
     return kfString(kfVideoPerceive(path: String(cString: videoPath)))
+}
+
+// MARK: - Trash (the one filesystem write)
+
+/// Move one file to the user's Trash: `NSFileManager.trashItemAtURL` and
+/// nothing else (issue #69).
+///
+/// The Trash picks the volume's own Trash folder and renames a second
+/// `report.pdf` to `report 2.pdf`, so the resulting path is only known after the
+/// call and is what the answer carries. A failure is an error envelope; no
+/// exception ever crosses the ABI, and no file is deleted here.
+private func kfTrashItem(path: String) -> String {
+    let url = URL(fileURLWithPath: path)
+    var resulting: NSURL?
+    do {
+        try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+    } catch {
+        return kfPerceptionError(kind: "trash-failed", detail: kfErrorDetail(error))
+    }
+    guard let resulting else {
+        return kfPerceptionError(
+            kind: "trash-no-path",
+            detail: "the Trash did not answer where the file went"
+        )
+    }
+    let trashPath = resulting as URL
+    guard !trashPath.path.isEmpty else {
+        return kfPerceptionError(
+            kind: "trash-no-path",
+            detail: "the Trash answered an empty path"
+        )
+    }
+    let envelope: [String: Any] = [
+        "schema_version": kfSchemaVersion,
+        "status": "success",
+        "trash_path": trashPath.path,
+    ]
+    return kfJson(envelope) ?? kfFallbackError(requestId: "")
+}
+
+/// Trash one file path (synchronous, never throws).
+@_cdecl("kaseifu_trash_item")
+public func kaseifu_trash_item(_ filePath: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+    guard let filePath else {
+        return kfString(kfPerceptionError(kind: "invalid-output", detail: "a null file path"))
+    }
+    return kfString(kfTrashItem(path: String(cString: filePath)))
 }
 
 // MARK: - Prompt and model call

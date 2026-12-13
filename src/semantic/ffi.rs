@@ -80,6 +80,11 @@ pub mod raw {
         /// metadata and classifies a bounded set of representative frames
         /// (measured 0.027-0.24 s for 2 s and 130 s synthetic videos).
         pub fn kaseifu_video_perceive(video_path: *const c_char) -> *mut c_char;
+        /// Move one file to the user's Trash and answer where it went, owned by
+        /// the caller (`kaseifu_fm_free_result`). Synchronous: this is the one
+        /// bridge call that writes to the filesystem, and the only write it
+        /// does is `NSFileManager.trashItemAtURL` (issue #69).
+        pub fn kaseifu_trash_item(file_path: *const c_char) -> *mut c_char;
         /// Create a context, or null when `options_json` is not a JSON object.
         pub fn kaseifu_fm_create(options_json: *const c_char) -> *mut c_void;
         /// Start one generation; see the module contract for the return codes.
@@ -160,6 +165,18 @@ pub fn vision_perceive(path: &Path) -> Result<String, FfiError> {
 pub fn video_perceive(path: &Path) -> Result<String, FfiError> {
     let argument = path_argument(path, "video")?;
     take_string(unsafe { raw::kaseifu_video_perceive(argument.as_ptr()) })
+}
+
+/// Move one file to the user's Trash and answer where it went.
+///
+/// The payload is parsed by `duplicates::trash::parse_response`: the bridge
+/// answers `status: success` with the path the Trash chose, or `status: error`
+/// with the reason. This is the only bridge call that writes to the filesystem,
+/// and the only write it does is `NSFileManager.trashItemAtURL` (issue #69):
+/// kaseifu has no unlink and no permanent delete.
+pub fn trash_item(path: &Path) -> Result<String, FfiError> {
+    let argument = path_argument(path, "file")?;
+    take_string(unsafe { raw::kaseifu_trash_item(argument.as_ptr()) })
 }
 
 /// Turn one path into the C string the bridge expects.

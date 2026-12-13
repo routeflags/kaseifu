@@ -172,6 +172,48 @@ any transfer. The local files are never moved or deleted, no journal row is
 written, and **`undo` never deletes an uploaded object**.
 → [options](../reference/cli/upload.md)
 
+## Find a file's copies and move the extras to the Trash
+
+`duplicates` takes one file and answers "what else on this machine holds these
+exact bytes?". The file you name is the anchor and is never moved; every other
+answer is compared by size, then by device and inode (a hard link is the same
+file, not a copy), then by SHA-256.
+
+```bash
+kaseifu duplicates ~/Downloads/report.pdf               # report, nothing moves
+kaseifu duplicates ~/Downloads/report.pdf --index-only  # index only: faster, and it misses copies
+kaseifu duplicates ~/Downloads/report.pdf --execute     # asks first, then moves to the Trash
+kaseifu undo                                            # brings a trashed copy back
+```
+
+Two sources answer by default. The Spotlight index is asked for the file's exact
+size with no scope, so every indexed local volume answers; the walk covers the
+home directory (or each `--root`) for a copy the index has not seen yet. The
+second source is not redundant: on this Mac a file written in the home was still
+missing from a size query after 60 seconds, so `--index-only` says in its own
+output that it may have missed something. The first default run over a home
+directory takes minutes (218 s measured here); a second run over the same tree is
+much faster because the filesystem has cached it.
+
+Only a confirmed copy is `identical`. A file whose size matches and whose bytes
+differ is not a copy and is not listed. A file of the anchor's size inside a tree
+kaseifu never takes a file out of (the macOS Library trees, system trees, caches
+and temporary areas, the Trash, another user's home) is `protected`, and it is
+neither read nor moved; a hard link is `linked`; a symbolic link is `skipped` and
+never followed. None of those is ever moved.
+
+`--execute` moves the identical copies to the Trash, not to nothing: the file
+lands in the Trash the way dragging it there would, and `kaseifu undo` brings it
+back to its original path (and refuses if something else is there now). Before
+each move the size, modification time and SHA-256 are taken again, so a file that
+changed after it was hashed is skipped with that reason. On a terminal the run
+asks one question first; without a terminal it moves nothing unless `--yes` is
+passed.
+
+A zero-byte file is out of scope by default (every empty file is byte-identical
+to every other); `--include-empty` includes it.
+→ [options](../reference/cli/duplicates.md)
+
 ## Repository policy
 
 A repository can pin a placement in a `.kaseifu.toml` file committed next to

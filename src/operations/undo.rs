@@ -4,6 +4,11 @@
 //! journal only. The reverse path comes from the recorded paths; collision
 //! rules are identical to a move (never overwrite).
 //!
+//! A `trash` row (issue #69) is one more thing to reverse, not a second undo:
+//! `duplicates --execute` records the original path in `source_path` and the
+//! path the Trash gave the file in `destination_path`, so the same steps bring
+//! the file back and the same refusals protect the original location.
+//!
 //! The recorded paths are absolute (issue #59), so a restore lands where the
 //! move took the file out, whatever directory `undo` runs in. A row written
 //! before that change holds the spelling the user typed: a relative path does
@@ -154,12 +159,18 @@ pub struct UndoOutcome {
 
 /// Undo the most recent successful move.
 ///
+/// A `trash` row (issue #69) is reversed by the same steps: the file is at the
+/// path the Trash gave it, the original path is where it goes back to, and the
+/// same refusals apply (a collision stops it rather than overwriting). The
+/// selection is the one query that differs; nothing below it knows which of the
+/// two rows it is reversing.
+///
 /// Ordering mirrors a move: verify preconditions, record the undo as
 /// pending, rename, then mark the result and the original move. Any refusal
 /// leaves the filesystem and the journal untouched.
 pub fn undo_last_move(history: &OperationHistory) -> Result<UndoOutcome, UndoError> {
     let entry = history
-        .last_successful_move()
+        .last_undoable_entry()
         .map_err(|error| UndoError::History(error.to_string()))?
         .ok_or(UndoError::NothingToUndo)?;
     undo_entry(history, &entry)
