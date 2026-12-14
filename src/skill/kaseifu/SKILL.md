@@ -243,21 +243,26 @@ and it reads no credential and sends nothing.
 ## Finding a file's copies and moving the extras to the Trash
 
 ```sh
-kaseifu duplicates ~/Downloads/report.pdf                  # report, nothing moves
-kaseifu duplicates ~/Downloads/report.pdf --index-only     # index only: faster, misses copies
+kaseifu duplicates ~/Downloads/report.pdf                  # report, index only
+kaseifu duplicates ~/Downloads/report.pdf --walk           # index and a walk of the home
 kaseifu duplicates ~/Downloads/report.pdf --root /Volumes/Archive
+kaseifu duplicates ~/Downloads/report.pdf --walk --root /Volumes/Archive
 kaseifu duplicates ~/Downloads/report.pdf --execute        # asks first, then the Trash
 kaseifu duplicates ~/Downloads/report.pdf --execute --yes  # for a run without a terminal
 kaseifu undo                                               # brings a trashed copy back
 ```
 
 One file is named and is the **anchor**: it is never moved and never deleted.
-Two sources answer by default - the Spotlight index for the file's exact size
-across every indexed local volume, and a walk of the home directory (or of each
-`--root`) - because the index misses a file that was just written (measured: a
-file in `$HOME` was still missing from a size query after 60 s). `--index-only`
-skips the walk and says so in the output. The first run over a home directory
-takes minutes (218 s measured); a second run over the same tree is much faster.
+Discovery has two sources, and they are separate. The **Spotlight index is the
+default** and the only source a plain run reads: it answers in seconds (2.33 s
+measured) and it only knows what it has taken in. The **walk is `--walk`**, and a
+named `--root` turns it on by itself: `--root DIR` alone walks only DIR, `--walk`
+alone walks the home directory, and `--walk --root DIR` is the walk over DIR. The
+walk exists because the index misses a file that was just written (measured: a
+file in `$HOME` was still missing from a size query after 60 s), so the default
+can miss a copy and the output says so; when nothing came back at all, the report
+adds one line naming `--walk`. A walk of a home directory takes minutes (218 s
+measured); a second run over the same tree is much faster.
 
 What each answer is, and what may be moved:
 

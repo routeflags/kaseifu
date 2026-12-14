@@ -12,6 +12,15 @@
 
 use crate::duplicates::{Action, CopyState, Scan};
 
+/// The sentence a run without the walk gets when no candidate came back at all.
+///
+/// The default reads only the index, and the index misses a file that was just
+/// written (measured: a file in a home directory was still absent from a size
+/// query after 60 s). A run that found nothing therefore names the flag that
+/// searches the disk, so that "no copies" is never read as "the disk is clean".
+const WALK_OFF_NOTE: &str =
+    "the Spotlight index knows no other file of this size; pass --walk to also search the disk";
+
 /// What the caller knows that the scan does not: the mode, and the sentence
 /// that explains why `--execute` moved nothing.
 #[derive(Debug, Clone, Copy, Default)]
@@ -58,12 +67,21 @@ pub fn report_lines(scan: &Scan, context: &ReportContext<'_>) -> Vec<String> {
 fn sources_line(scan: &Scan) -> String {
     match (scan.sources.index, scan.sources.walk) {
         (true, true) => "index, walk".to_string(),
-        (true, false) => "index only (the walk is off: a copy the Spotlight index has not seen \
-                          is not found)"
-            .to_string(),
+        (true, false) => {
+            "index only (the walk is off: pass --walk to also search the disk)".to_string()
+        }
         (false, true) => "walk only".to_string(),
         (false, false) => "none (nothing was searched)".to_string(),
     }
+}
+
+/// The line a walk-off run gets when it has nothing to show, and nothing
+/// otherwise.
+fn walk_off_note(scan: &Scan) -> Option<&'static str> {
+    if scan.sources.walk || scan.sources.candidates > 0 || scan.sources.index_error.is_some() {
+        return None;
+    }
+    Some(WALK_OFF_NOTE)
 }
 
 /// The walk roots, when the walk ran.
@@ -112,6 +130,9 @@ fn walk_note_lines(scan: &Scan) -> Vec<String> {
         lines.push(
             "index truncated: the index answered with as many paths as one run reads".to_string(),
         );
+    }
+    if let Some(note) = walk_off_note(scan) {
+        lines.push(format!("note: {note}"));
     }
     lines
 }
@@ -243,6 +264,7 @@ pub fn report_json(scan: &Scan, context: &ReportContext<'_>) -> serde_json::Valu
             "skipped": scan.count(CopyState::Skipped),
             "size_only_matches": scan.size_only_matches,
             "reclaimable_bytes": scan.reclaimable_bytes(),
+            "note": walk_off_note(scan),
             "executed": context.executed && context.hold.is_none(),
             "trashed": trashed,
             "failed": scan.copies.iter().filter(|copy| copy.action == Action::Failed).count(),
@@ -337,20 +359,84 @@ mod tests {
     }
 
     #[test]
-    fn an_index_only_run_says_the_walk_did_not_run() {
+    fn the_default_run_says_the_walk_is_off_and_names_the_flag() {
         let mut scan = scan_with(Vec::new());
         scan.sources.walk = false;
         scan.sources.walk_hits = 0;
         scan.sources.roots.clear();
         let lines = report_lines(&scan, &ReportContext::default());
-        assert!(
-            lines[3].starts_with("sources: index only (the walk is off"),
-            "{lines:?}"
+        assert_eq!(
+            lines[3],
+            "sources: index only (the walk is off: pass --walk to also search the disk)"
         );
         assert!(lines.contains(&"walk_hits: 0".to_string()), "{lines:?}");
         assert!(
             !lines.iter().any(|line| line.starts_with("roots:")),
             "a walk that did not run states no root: {lines:?}"
+        );
+    }
+
+    #[test]
+    fn a_walk_off_run_with_no_candidate_says_the_index_knows_nothing() {
+        let mut scan = scan_with(Vec::new());
+        scan.sources.walk = false;
+        scan.sources.index_hits = 0;
+        scan.sources.walk_hits = 0;
+        scan.sources.candidates = 0;
+        scan.sources.roots.clear();
+        let lines = report_lines(&scan, &ReportContext::default());
+        assert!(
+            lines.contains(
+                &"note: the Spotlight index knows no other file of this size; pass --walk to also search the disk".to_string()
+            ),
+            "{lines:?}"
+        );
+        assert_eq!(lines[4], "index_hits: 0", "{lines:?}");
+    }
+
+    #[test]
+    fn a_walk_off_run_that_found_a_candidate_gives_no_note() {
+        let mut scan = scan_with(vec![copy(CopyState::Identical, "copy.bin", Some(4))]);
+        scan.sources.walk = false;
+        scan.sources.walk_hits = 0;
+        scan.sources.roots.clear();
+        let lines = report_lines(&scan, &ReportContext::default());
+        assert!(
+            !lines.iter().any(|line| line.starts_with("note:")),
+            "a run with candidates says nothing extra: {lines:?}"
+        );
+        assert!(
+            scan.sources.candidates > 0,
+            "the fixture has candidates to report"
+        );
+    }
+
+    #[test]
+    fn a_walk_run_with_no_candidate_gives_no_note() {
+        let mut scan = scan_with(Vec::new());
+        scan.sources.candidates = 0;
+        let lines = report_lines(&scan, &ReportContext::default());
+        assert!(
+            !lines.iter().any(|line| line.starts_with("note:")),
+            "the walk already searched the disk: {lines:?}"
+        );
+    }
+
+    #[test]
+    fn an_index_that_could_not_be_asked_gives_no_note() {
+        let mut scan = scan_with(Vec::new());
+        scan.sources.walk = false;
+        scan.sources.candidates = 0;
+        scan.sources.index_error = Some("mdfind is not available".to_string());
+        scan.sources.roots.clear();
+        let lines = report_lines(&scan, &ReportContext::default());
+        assert!(
+            !lines.iter().any(|line| line.starts_with("note:")),
+            "an index error is itself the explanation: {lines:?}"
+        );
+        assert!(
+            lines.contains(&"index error: mdfind is not available".to_string()),
+            "{lines:?}"
         );
     }
 
@@ -426,6 +512,7 @@ mod tests {
             "unreadable",
             "skipped",
             "reclaimable_bytes",
+            "note",
             "executed",
             "trashed",
             "failed",

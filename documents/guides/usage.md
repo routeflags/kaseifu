@@ -180,20 +180,23 @@ answer is compared by size, then by device and inode (a hard link is the same
 file, not a copy), then by SHA-256.
 
 ```bash
-kaseifu duplicates ~/Downloads/report.pdf               # report, nothing moves
-kaseifu duplicates ~/Downloads/report.pdf --index-only  # index only: faster, and it misses copies
-kaseifu duplicates ~/Downloads/report.pdf --execute     # asks first, then moves to the Trash
-kaseifu undo                                            # brings a trashed copy back
+kaseifu duplicates ~/Downloads/report.pdf              # report, index only
+kaseifu duplicates ~/Downloads/report.pdf --walk       # index and a walk of the home
+kaseifu duplicates ~/Downloads/report.pdf --execute    # asks first, then moves to the Trash
+kaseifu undo                                           # brings a trashed copy back
 ```
 
-Two sources answer by default. The Spotlight index is asked for the file's exact
-size with no scope, so every indexed local volume answers; the walk covers the
-home directory (or each `--root`) for a copy the index has not seen yet. The
-second source is not redundant: on this Mac a file written in the home was still
-missing from a size query after 60 seconds, so `--index-only` says in its own
-output that it may have missed something. The first default run over a home
-directory takes minutes (218 s measured here); a second run over the same tree is
-much faster because the filesystem has cached it.
+Discovery has two sources, and they are separate. The **Spotlight index is the
+default**: it is asked for the file's exact size with no scope, so every indexed
+local volume answers, and it takes seconds (2.33 s measured here). The **walk of
+the disk is `--walk`**, and naming `--root DIR` turns it on by itself. The walk
+is not redundant: on this Mac a file written in the home was still missing from a
+size query after 60 seconds, so the default can miss a copy the index has not
+taken in yet, and the output says so; when nothing at all came back, the report
+adds one line naming `--walk`. The walk over a home directory takes minutes (218
+s measured here); a second run over the same tree is much faster because the
+filesystem has cached it. `--root DIR` alone walks only DIR, `--walk` alone walks
+the home, and `--walk --root DIR` is the walk over DIR.
 
 Only a confirmed copy is `identical`. A file whose size matches and whose bytes
 differ is not a copy and is not listed. A file of the anchor's size inside a tree

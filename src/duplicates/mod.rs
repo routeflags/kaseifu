@@ -4,8 +4,8 @@
 //! The shape the issue fixed:
 //!
 //! - one anchor is named on the command line and is never moved;
-//! - candidates come from the Spotlight index and from a walk (both by
-//!   default), merged by path;
+//! - candidates come from the Spotlight index alone by default, and from a walk
+//!   as well when `--walk` (or a named `--root`) asks for it, merged by path;
 //! - only a file whose size and SHA-256 match is a copy, and a hard link (the
 //!   same `dev` + `ino`) is not a copy at all;
 //! - the report is the default, and `--execute` is the only path that moves
@@ -38,20 +38,24 @@ pub const MAX_INDEX_CANDIDATES: usize = 5000;
 pub struct Options {
     /// The one file that is always kept.
     pub anchor: PathBuf,
-    /// Run the index and not the walk.
-    pub index_only: bool,
+    /// Also walk the disk (`--walk`). The Spotlight index always runs; this is
+    /// the second source, and it is off by default because a walk of a home
+    /// directory takes minutes (measured 218 s) where the index takes seconds.
+    pub walk: bool,
     /// Walk roots; empty means the home directory ([`scan::default_walk_roots`]).
+    /// Naming a root asks for the walk, so `roots` alone turns it on.
     pub roots: Vec<PathBuf>,
     /// Allow a zero-byte anchor (every empty file is byte-identical).
     pub include_empty: bool,
 }
 
 impl Options {
-    /// A report of one file's copies, with both sources on and the home walked.
+    /// A report of one file's copies from the Spotlight index alone: the fast
+    /// default, which cannot see a file the index has not taken in yet.
     pub fn new(anchor: PathBuf) -> Self {
         Self {
             anchor,
-            index_only: false,
+            walk: false,
             roots: Vec::new(),
             include_empty: false,
         }
@@ -227,7 +231,7 @@ pub struct Sources {
     pub walk_hits: usize,
     /// Distinct paths after de-duplication.
     pub candidates: usize,
-    /// Why the index could not be asked (the run continues with the walk).
+    /// Why the index could not be asked (the run continues with what else ran).
     pub index_error: Option<String>,
     /// The index answered with at least [`MAX_INDEX_CANDIDATES`] paths.
     pub index_truncated: bool,
@@ -372,9 +376,10 @@ fn collect(
     deps: &Deps<'_>,
 ) -> (Vec<PathBuf>, Sources) {
     let mut sources = Sources {
-        // `--index-only` turns the walk off; it never turns the index off.
+        // The index always runs; the walk is the opt-in second source, and a
+        // named root is itself a request for it.
         index: true,
-        walk: !options.index_only,
+        walk: options.walk || !options.roots.is_empty(),
         ..Sources::default()
     };
     let mut merged: BTreeMap<PathBuf, PathBuf> = BTreeMap::new();
@@ -715,8 +720,8 @@ mod tests {
     }
 
     #[test]
-    fn an_index_only_run_asks_the_index_and_does_not_walk() {
-        let dir = work_dir("index-only");
+    fn a_default_run_asks_the_index_and_does_not_walk() {
+        let dir = work_dir("default-index");
         let anchor = dir.join("anchor.bin");
         std::fs::write(&anchor, b"12345678").expect("anchor");
         let copy = dir.join("copy.bin");
@@ -731,17 +736,9 @@ mod tests {
             ..WalkOutcome::default()
         };
         let deps = deps(&index, &walk, &refused_trash);
-        let options = Options {
-            index_only: true,
-            roots: vec![dir.clone()],
-            ..Options::new(anchor)
-        };
-        let outcome = scan(&options, &deps).expect("scanned");
-        assert!(
-            outcome.sources.index,
-            "--index-only never turns the index off"
-        );
-        assert!(!outcome.sources.walk);
+        let outcome = scan(&Options::new(anchor), &deps).expect("scanned");
+        assert!(outcome.sources.index, "the index always runs");
+        assert!(!outcome.sources.walk, "the walk is opt-in");
         assert_eq!(outcome.sources.walk_hits, 0);
         assert_eq!(outcome.sources.index_hits, 1);
         assert_eq!(
@@ -754,5 +751,26 @@ mod tests {
             [crate::platform::macos::spotlight::size_query(8)],
             "the index is asked for the anchor's size and nothing else"
         );
+    }
+
+    #[test]
+    fn a_named_root_asks_for_the_walk_without_a_flag() {
+        let dir = work_dir("root-implies-walk");
+        let anchor = dir.join("anchor.bin");
+        std::fs::write(&anchor, b"12345678").expect("anchor");
+        let walked = std::cell::Cell::new(0);
+        let index = |_query: &str| Ok(Vec::new());
+        let walk = |roots: &[PathBuf], _size: u64| {
+            walked.set(roots.len());
+            WalkOutcome::default()
+        };
+        let deps = deps(&index, &walk, &refused_trash);
+        let options = Options {
+            roots: vec![dir.clone()],
+            ..Options::new(anchor)
+        };
+        let outcome = scan(&options, &deps).expect("scanned");
+        assert!(outcome.sources.walk, "a named root is a request to walk");
+        assert_eq!(walked.get(), 1);
     }
 }

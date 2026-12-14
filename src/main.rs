@@ -397,13 +397,19 @@ enum Commands {
     /// size, then by device and inode (a hard link is the same file, not a
     /// copy), then by SHA-256; only a file whose bytes match is a copy.
     ///
-    /// Two sources answer, both on by default. The Spotlight index is asked for
-    /// the file's exact size with no scope, so every indexed local volume
-    /// answers; the walk covers a copy the index has not seen yet (measured: a
-    /// file written in the home was still missing from a size query after a
-    /// minute), by default the home directory, with --root naming more. The two
-    /// answers are merged by path, so a copy either source found is reported
-    /// once. --index-only turns the walk off and says so in the output.
+    /// Two sources can answer, and they are separate. The Spotlight index is
+    /// asked for the file's exact size with no scope, so every indexed local
+    /// volume answers; that is the default and it takes seconds. --walk adds the
+    /// second source: a walk of the disk for a copy the index has not taken in
+    /// yet (measured: a file written in the home was still missing from a size
+    /// query after a minute), over the home directory, or over each --root. The
+    /// two answers are merged by path, so a copy either source found is reported
+    /// once. Naming --root asks for the walk by itself.
+    ///
+    /// The default reads only the index, so a copy the index has not seen is not
+    /// found and the output says so; --walk is what closes that gap, at the cost
+    /// of walking the disk (a home directory took 218 s in measurement, against
+    /// 2.33 s for the index alone).
     ///
     /// Nothing moves without --execute. A copy inside a tree kaseifu never takes
     /// a file out of (the macOS Library trees, system trees, caches and
@@ -434,10 +440,10 @@ enum Commands {
         /// Ask for a report explicitly (the default; cannot be combined with --execute).
         #[arg(long)]
         dry_run: bool,
-        /// Ask the Spotlight index only and skip the walk (faster, and it misses copies).
-        #[arg(long = "index-only")]
-        index_only: bool,
-        /// Directory the walk covers (repeatable; the default is the home directory).
+        /// Also walk the disk for copies the Spotlight index has not seen (slow; the home directory by default).
+        #[arg(long)]
+        walk: bool,
+        /// Directory the walk covers (repeatable; naming one turns the walk on; the home directory otherwise).
         #[arg(long = "root", value_name = "DIR", num_args = 1..)]
         roots: Vec<PathBuf>,
         /// Include a zero-byte file as the file to compare against.
@@ -864,7 +870,7 @@ async fn dispatch(
             file,
             execute,
             dry_run,
-            index_only,
+            walk,
             roots,
             include_empty,
             yes,
@@ -873,7 +879,7 @@ async fn dispatch(
             DuplicatesFlags {
                 execute,
                 dry_run,
-                index_only,
+                walk,
                 roots,
                 include_empty,
                 yes,
@@ -1977,7 +1983,7 @@ async fn handle_upload(
 struct DuplicatesFlags {
     execute: bool,
     dry_run: bool,
-    index_only: bool,
+    walk: bool,
     roots: Vec<PathBuf>,
     include_empty: bool,
     yes: bool,
@@ -2011,7 +2017,7 @@ fn handle_duplicates(file: &Path, flags: DuplicatesFlags, format: OutputFormat) 
     }
     let options = kaseifu::duplicates::Options {
         anchor: file.to_path_buf(),
-        index_only: flags.index_only,
+        walk: flags.walk,
         roots: flags.roots,
         include_empty: flags.include_empty,
     };

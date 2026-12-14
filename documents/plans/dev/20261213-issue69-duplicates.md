@@ -3,14 +3,16 @@
 - **Issue:** [smapira/kaseifu#69](https://github.com/smapira/kaseifu/issues/69)
 - **Date:** 2026-12-13
 - **Owner decisions:** six, all made by the owner on 2026-12-13 and recorded in
-  the issue. This plan repeats them and does not reopen any of them.
+  the issue. This plan repeats them and does not reopen any of them. **Decision 1
+  was changed by the owner on 2026-12-13** (section 1a): the index is now the
+  default and the walk is `--walk`.
 - **Status:** implemented in this worktree (not pushed, no pull request).
 
 ## 1. The six decisions, and what each one means in the code
 
 | # | Owner decision | Where it lives |
 |---|---|---|
-| 1 | **Discovery is the Spotlight index *and* a walk, both by default.** `mdfind 'kMDItemFSSize == <size>'` with no `-onlyin` finds the indexed copies; `walkdir` covers what the index misses, with the home as the default root and `--root <DIR>` repeatable. `--index-only` turns the walk off and says so in the output. | `src/platform/macos/spotlight.rs::size_query` / `search_all_local`, `src/duplicates/scan.rs::walk_roots`, `src/duplicates/mod.rs::collect` |
+| 1 | **Discovery is two separate sources: the Spotlight index is the default, the walk is an option.** See section 1a - the owner changed this on 2026-12-13. `mdfind 'kMDItemFSSize == <size>'` with no `-onlyin` is what a plain run reads; `walkdir` over the home (or each `--root`) is what `--walk` adds (`--root` alone also turns it on). The old `--index-only` flag is gone, because the behaviour it selected is now the default. | `src/platform/macos/spotlight.rs::size_query` / `search_all_local`, `src/duplicates/scan.rs::walk_roots`, `src/duplicates/mod.rs::collect` |
 | 2 | **Deletion means moving to the Trash**, through `NSFileManager.trashItemAtURL` in the existing Swift bridge. No unlink, no permanent delete anywhere. | `swift/kaseifu_fm_bridge.swift::kaseifu_trash_item`, `src/semantic/ffi.rs::trash_item`, `src/duplicates/trash.rs` |
 | 3 | **The file named on the command line (the anchor) is always kept**: never moved, never deleted. | `src/duplicates/mod.rs::read_anchor`, `collect` (the anchor is removed from the candidate set) |
 | 4 | **`--execute` is the only path that touches a file.** On a terminal it asks first; without a terminal it does nothing unless `--yes` is passed (the same shape as `uninstall --purge`). | `src/main.rs::handle_duplicates` / `duplicates_hold` |
@@ -20,8 +22,31 @@
 Contract as built:
 
 ```text
-kaseifu duplicates <FILE> [--execute] [--index-only] [--root <DIR>] [--include-empty] [--yes] [--format <FORMAT>]
+kaseifu duplicates <FILE> [--walk] [--execute] [--root <DIR>] [--include-empty] [--yes] [--format <FORMAT>]
 ```
+
+### 1a. The owner's change to decision 1 (2026-12-13)
+
+The owner separated the two discovery sources and changed the default. Their
+words:
+
+> 「1と2を別にして。1をデフォルトに。2はオプションとして」「1はスポットライト、2はそれいがい」
+
+So the two sources are 1 = the Spotlight index query and 2 = everything else
+(the disk walk). What that means in the code:
+
+| | Before this change | Now |
+|---|---|---|
+| A plain `duplicates FILE` | index **and** a walk of the home (218 s measured) | **index only** (2.33 s measured) |
+| The walk | on by default | `--walk`; the home directory, or each `--root` |
+| `--root <DIR>` | named walk roots | named walk roots, and naming one turns the walk on by itself |
+| `--index-only` | turned the walk off | **removed**: the behaviour it selected is the default, and this release had not shipped, so no alias |
+| The report when the walk is off | said a copy the index had not seen is not found | says the same and names the remedy (`pass --walk to also search the disk`), and a run that found no candidate at all adds one line saying the index knows no other file of this size |
+
+The reason the walk still exists is unchanged and is measured: the index misses
+a freshly written file. The default therefore answers fast and can be
+incomplete, and the output says so in both cases rather than implying the disk
+is clean.
 
 ## 2. The rules the implementation keeps
 
@@ -50,8 +75,10 @@ kaseifu duplicates <FILE> [--execute] [--index-only] [--root <DIR>] [--include-e
 | Two files with the same bytes; `duplicates anchor` reports the copy as `identical`, `reclaimable_bytes` is the size, exit 0, nothing moves | `tests/v146_duplicates_test.rs::a_byte_identical_copy_is_found_and_nothing_moves` |
 | A file with the same size and different bytes is not `identical` | `a_size_match_with_other_bytes_is_not_a_copy` |
 | A hard link to the anchor is `linked` and not a candidate for deletion | `a_hard_link_is_the_same_file_not_a_copy` |
-| The anchor is not in the index; the default home walk finds the copy | `two_sources_that_name_the_same_file_report_it_once`, `an_index_only_run_does_not_walk`, and the measurement below (index 0 hits, walk 1) |
-| `--index-only` says "index only, the walk is off" | `src/duplicates/mod.rs::an_index_only_run_asks_the_index_and_does_not_walk`, renderer test `an_index_only_run_says_the_walk_did_not_run` |
+| The anchor is not in the index; `--walk` finds the copy | `two_sources_that_name_the_same_file_report_it_once`, `a_named_root_turns_the_walk_on_without_the_flag` |
+| A plain run asks the index only and does not walk | `src/duplicates/mod.rs::a_default_run_asks_the_index_and_does_not_walk`, `tests/v146_duplicates_test.rs::the_default_run_asks_the_index_only_and_does_not_walk`, renderer test `the_default_run_says_the_walk_is_off_and_names_the_flag` |
+| `--walk` and `--root` each turn the walk on, and `--walk --root DIR` walks only DIR | `src/duplicates/mod.rs::a_named_root_asks_for_the_walk_without_a_flag`, `tests/v146_duplicates_test.rs::a_named_root_turns_the_walk_on_without_the_flag` / `the_flag_walks_the_named_roots_and_nothing_else` |
+| A walk-off run with no candidate says the index knows nothing and names `--walk` | renderer tests `a_walk_off_run_with_no_candidate_says_the_index_knows_nothing`, `a_walk_off_run_that_found_a_candidate_gives_no_note`, `a_walk_run_with_no_candidate_gives_no_note`, `an_index_that_could_not_be_asked_gives_no_note` |
 | `--execute` on a terminal asks, then moves to the Trash, and `undo` restores | `execute_moves_a_copy_to_the_trash_and_undo_brings_it_back` (injected Trash), `the_bridge_moves_a_real_file_to_the_real_trash` (`#[ignore]`, real Trash), and the manual run below |
 | Without a terminal and without `--yes`, nothing moves and the flag is named | `src/main.rs::duplicates_hold`, `DUPLICATES_NO_TERMINAL` |
 | A file of the anchor's size under `~/Library` (and the other protected trees) is `protected`, and is neither read nor moved | `a_protected_copy_is_reported_and_never_moved`, `src/duplicates/scan.rs::the_protected_trees_are_named` |
@@ -76,19 +103,24 @@ JST.
 How: a 1,234,567-byte file was written to the home (`~/kaseifu-issue69-measure.bin`,
 sha256 `996217a230f43c0c528f798f3f74a4e1022ba0ad16bfbc719a57f97b57a4f57b`), and
 the command was run with `/usr/bin/time -p` and `--format json`, from `~`, with
-`KASEIFU_NO_COMPLETION_UPDATE=1`, so the numbers are the default the owner gets
-when they type the command with no flags:
+`KASEIFU_NO_COMPLETION_UPDATE=1`. The first two rows are the walk asked for by
+hand; the last row is what a plain run does now (the default after the owner's
+change on 2026-12-13 is the index alone, which is that row):
 
 ```sh
+cd ~ && /usr/bin/time -p kaseifu duplicates ~/kaseifu-issue69-measure.bin --walk --format json
 cd ~ && /usr/bin/time -p kaseifu duplicates ~/kaseifu-issue69-measure.bin --format json
-cd ~ && /usr/bin/time -p kaseifu duplicates ~/kaseifu-issue69-measure.bin --index-only --format json
 ```
 
 | Run | real | user | sys | `index_hits` | `walk_hits` | `candidates` | `skipped_roots` | `walk_symlinks` | `walk_errors` |
 |---|---|---|---|---|---|---|---|---|---|
-| default (index + walk), first run | **218.42 s** | 8.68 s | 90.93 s | 0 | 1 | 0 | 409 | 11,113 | 4 |
-| default (index + walk), second run on the same tree | **201.53 s** | 8.74 s | 91.23 s | 0 | 1 | 0 | 409 | 11,113 | 4 |
-| `--index-only` | **2.33 s** | 0.12 s | 0.02 s | 0 | 0 | 0 | - | - | - |
+| `--walk` (index + a walk of the home), first run | **218.42 s** | 8.68 s | 90.93 s | 0 | 1 | 0 | 409 | 11,113 | 4 |
+| `--walk` (index + a walk of the home), second run on the same tree | **201.53 s** | 8.74 s | 91.23 s | 0 | 1 | 0 | 409 | 11,113 | 4 |
+| default (index only) | **2.33 s** | 0.12 s | 0.02 s | 0 | 0 | 0 | - | - | - |
+
+The numbers were taken when both sources ran by default, so the first two rows
+were then labelled "default"; the runs themselves are unchanged and the labels
+are now the flags they correspond to.
 
 For scale, the same tree counted with the shell:
 
@@ -102,15 +134,15 @@ What the numbers say:
 
 - **The index did not know the file** even though it was written minutes earlier
   (`index_hits 0` on every run, `mdfind` included). That is the owner's measured
-  fact reproduced on this Mac, and it is the reason the walk is the default rather
-  than an option.
+  fact reproduced on this Mac, and it is why the walk exists as an option rather
+  than being dropped: the default cannot promise a complete answer.
 - **The walk dominates the time**: ~200 s for 6.36 million entries in this home,
   and the second run is only 8 % faster, so the cost is per-entry syscalls (11,113
   symbolic links passed, 409 protected trees pruned, 4 directories that could not
   be read) rather than page cache misses. `find` needs 212.83 s for the same
   traversal, which is the same order: the walk is a full pass and cannot be made
-  cheap by caching. `--index-only` is 2.33 s, which is the price of the whole
-  answer being incomplete.
+  cheap by caching. At 2.33 s the index alone is the whole default run, and that
+  speed is why the owner made it the default.
 - `walk_hits 1` / `candidates 0` is the anchor itself: the walk sees it and the
   report does not list a file as a copy of itself.
 - A home directory of this size is the worst case. A `--root` on one folder is a
@@ -181,6 +213,7 @@ The real Trash was exercised twice.
 - A candidate whose size matches and whose bytes differ is counted
   (`size_only_matches` in JSON) but not listed in the text report. Naming those
   files would be a second report; the issue asked not to call them copies.
-- The walk over a large home directory takes minutes. Shortening that (a
-  default `--root` narrower than the home, or a depth cap) is a product decision
-  this issue did not make.
+- The walk over a large home directory takes minutes when it is asked for.
+  Shortening that (a narrower default root than the home, or a depth cap) is a
+  product decision this issue did not make; the owner's change of 2026-12-13
+  answers the everyday case by making the walk opt-in.

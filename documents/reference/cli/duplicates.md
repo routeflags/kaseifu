@@ -6,13 +6,18 @@ Status: **implemented** (`src/main.rs::handle_duplicates`, `src/duplicates/`,
 `src/presentation/renderers/duplicates.rs`; issue #69).
 
 ```bash
-kaseifu duplicates <FILE> [--execute] [--index-only] [--root <DIR>] [--include-empty] [--yes]
+kaseifu duplicates <FILE> [--walk] [--execute] [--root <DIR>] [--include-empty] [--yes]
 ```
 
 One file is named and stays where it is. Everything else kaseifu reads is a
 candidate, and only a file whose bytes match the anchor is a copy. The report is
 the default; `--execute` is the only path that moves anything, and the only move
 it makes is to the Trash.
+
+Discovery has two sources, and they are separate. The **Spotlight index is the
+default** and the only source a plain run reads, because it answers in seconds.
+The **walk of the disk is `--walk`**, and it is what finds a copy the index has
+not taken in yet.
 
 ## Arguments
 
@@ -26,8 +31,8 @@ it makes is to the Trash.
 |---|---|---|---|
 | `--execute` | flag | off | Move the identical copies to the Trash. Conflicts with `--dry-run`. |
 | `--dry-run` | flag | (the default) | Say so explicitly. |
-| `--index-only` | flag | off | Ask the Spotlight index only and skip the walk. Faster, and it misses copies. |
-| `--root <DIR>` | directory, repeatable | the home directory | Where the walk looks. Repeat it for another volume or a folder outside the home. |
+| `--walk` | flag | off | Also walk the disk for a copy the Spotlight index has not seen. Slow: a home directory took 218 s in measurement, against 2.33 s for the index alone. |
+| `--root <DIR>` | directory, repeatable | the home directory | Where the walk looks. Naming a root turns the walk on by itself. Repeat it for another volume or a folder outside the home. |
 | `--include-empty` | flag | off | Allow a zero-byte anchor. |
 | `--yes` | flag | off | Move without asking when there is no terminal. |
 | `--format <FORMAT>` | `auto`, `rich`, `json` | `auto` | Output mode. JSON requires `--format json`. |
@@ -35,26 +40,34 @@ it makes is to the Trash.
 ## Examples
 
 ```bash
-kaseifu duplicates ~/Downloads/report.pdf                  # report
-kaseifu duplicates ~/Downloads/report.pdf --index-only     # index only, faster and incomplete
+kaseifu duplicates ~/Downloads/report.pdf                  # report, index only
+kaseifu duplicates ~/Downloads/report.pdf --walk           # index and a walk of the home
 kaseifu duplicates ~/Downloads/report.pdf --root /Volumes/Archive
+kaseifu duplicates ~/Downloads/report.pdf --walk --root /Volumes/Archive
 kaseifu duplicates ~/Downloads/report.pdf --execute        # asks first, then moves to the Trash
 kaseifu duplicates ~/Downloads/report.pdf --execute --yes  # no question (for a script)
 kaseifu undo                                               # brings a trashed copy back
 ```
 
+`--root DIR` alone walks only DIR. `--walk` alone walks the home directory.
+`--walk --root DIR` is the walk over DIR.
+
 ## Where the copies come from
 
-Two sources, both on by default.
+Two sources, and they are separate: the index is the default, the walk is an
+option.
 
-| Source | What it does | What it costs |
-|---|---|---|
-| Spotlight index | One `mdfind 'kMDItemFSSize == <size>'` with **no** `-onlyin`, so every indexed local volume answers. | About a second. It only knows what the index has seen. |
-| Walk | `walkdir` over the home directory, or over each `--root`. Skips protected trees without entering them. | Measured on one Mac: 218 s for a home directory holding 11,113 symbolic links (see the plan for issue #69). A second run on the same tree is bounded by the filesystem cache. |
+| Source | When it runs | What it does | What it costs |
+|---|---|---|---|
+| Spotlight index | always (the default and the only source of a plain run) | One `mdfind 'kMDItemFSSize == <size>'` with **no** `-onlyin`, so every indexed local volume answers. | **2.33 s** measured. It only knows what the index has seen. |
+| Walk | only with `--walk` or `--root` | `walkdir` over the home directory, or over each `--root`. Skips protected trees without entering them. | **218 s** measured for a home directory holding 11,113 symbolic links (see the plan for issue #69). A second run on the same tree is bounded by the filesystem cache. |
 
 Measured on this Mac (2026-12-13): a file written in the home was still not
-returned by a size query **after 60 seconds**. That is why the walk is the
-default and why `--index-only` says in its own output that it may miss a copy.
+returned by a size query **after 60 seconds**. The default therefore answers
+from the index alone, and it can **miss a copy that the index has not taken in
+with yet**; the output says so, and `--walk` is the flag that searches the disk
+anyway. When the walk is off and no candidate came back at all, the report adds
+one line saying the index knows no other file of this size and naming `--walk`.
 The two answers are merged by path, so a copy both sources found is reported
 once.
 
@@ -95,7 +108,8 @@ hand-written Trash as a fallback.
 
 ## Output
 
-Text, in this order:
+Text, in this order (this sample is a run with `--walk --root /tmp/dupdoc`, so
+both sources answered):
 
 ```text
 anchor: /private/tmp/dupdoc/anchor.pdf
@@ -113,10 +127,19 @@ result: 1 identical copy, 20 bytes reclaimable, 1 linked
 mode: report (nothing is moved; pass --execute to move the identical copies to the Trash)
 ```
 
-With `--index-only` the `sources:` line says so and no `roots:` line appears:
+With `--walk` the walk's `roots:` line follows the `sources:` line. On a plain
+run the `sources:` line says the walk is off and names the flag, and no `roots:`
+line appears:
 
 ```text
-sources: index only (the walk is off: a copy the Spotlight index has not seen is not found)
+sources: index only (the walk is off: pass --walk to also search the disk)
+```
+
+A plain run that found no candidate at all adds one line, because "nothing was
+found" is not the same as "the disk is clean":
+
+```text
+note: the Spotlight index knows no other file of this size; pass --walk to also search the disk
 ```
 
 A bounded run states what it did not enter (`skipped trees:`, `skipped
@@ -130,13 +153,14 @@ JSON (`--format json`) is one `duplicates` document. Keys are add-only:
 | Key | Content |
 |---|---|
 | `anchor.path`, `anchor.size`, `anchor.sha256` | The file that was compared against. |
-| `sources.index`, `sources.walk` | Which sources ran. |
+| `sources.index`, `sources.walk` | Which sources ran. `sources.walk` is `false` unless the walk ran (`--walk`, or a named `--root`). |
 | `sources.index_hits`, `sources.walk_hits`, `sources.candidates` | Paths each source answered, and the distinct paths after merging. |
 | `sources.roots`, `sources.skipped_roots`, `sources.walk_symlinks`, `sources.walk_errors` | What the walk covered and what it passed over. |
 | `sources.index_error`, `sources.index_truncated` | Why the index could not be asked, and whether the answer was cut at the cap. |
 | `copies[]` | One entry per copy: `path`, `state`, `size`, `reason`, `action`, `trash_path`, `error`. |
 | `identical`, `protected`, `linked`, `unreadable`, `skipped` | Counts per state. |
 | `size_only_matches` | Candidates whose size matched and whose bytes did not (not copies). |
+| `note` | The walk-off sentence as text, or `null` when there is nothing to say (the walk ran, a candidate came back, or the index could not be asked). |
 | `reclaimable_bytes` | The bytes the identical copies hold together. |
 | `executed`, `trashed`, `failed`, `failures` | What the run did, and how many problems it met. |
 

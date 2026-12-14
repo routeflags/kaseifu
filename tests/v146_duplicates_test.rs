@@ -101,7 +101,8 @@ fn trash_in<'a>(trash_dir: &'a Path) -> impl Fn(&Path) -> Result<PathBuf, String
     }
 }
 
-/// Scan with one fixed index answer and the real walk over `roots`.
+/// Scan with one fixed index answer and the real walk over `roots` (the walk
+/// asks itself when a root is named).
 fn scan_with(
     anchor: &Path,
     roots: &[PathBuf],
@@ -114,7 +115,7 @@ fn scan_with(
     };
     let options = Options {
         anchor: anchor.to_path_buf(),
-        index_only: false,
+        walk: true,
         roots: roots.to_vec(),
         include_empty: false,
     };
@@ -263,12 +264,42 @@ fn copies_are_reported_in_path_order() {
 }
 
 #[test]
-fn an_index_only_run_does_not_walk() {
-    let tree = Fixture::new("index-only");
+fn the_default_run_asks_the_index_only_and_does_not_walk() {
+    let tree = Fixture::new("default-index");
     let anchor = tree.file("anchor.pdf", b"the same bytes");
     let copy = tree.file("copy.pdf", b"the same bytes");
-    // The index knows nothing, and the walk is off: the copy is not found, and
-    // the report has to say so rather than imply the machine is clean.
+    // The index knows nothing, and the walk is off by default: the copy the walk
+    // would have found is not found, and the report has to say so rather than
+    // imply the machine is clean.
+    let index = index_of(Vec::new());
+    let deps = Deps {
+        index: &index,
+        walk: &walk_with,
+        trash: &refusing_trash,
+    };
+    let options = Options::new(anchor.clone());
+    let scan = duplicates::scan(&options, &deps).expect("scanned");
+    assert!(scan.sources.index, "the index always runs");
+    assert!(!scan.sources.walk, "the walk is opt-in");
+    assert_eq!(scan.sources.walk_hits, 0);
+    assert_eq!(
+        scan.sources.index_hits, 0,
+        "the stand-in index knows nothing"
+    );
+    assert!(
+        scan.copies.is_empty(),
+        "a copy only the walk would see is not found: {:?}",
+        scan.copies
+    );
+    assert_eq!(scan.sources.candidates, 0, "a default run has no candidate");
+    assert!(copy.exists());
+}
+
+#[test]
+fn a_named_root_turns_the_walk_on_without_the_flag() {
+    let tree = Fixture::new("root-implies-walk");
+    let anchor = tree.file("anchor.pdf", b"the same bytes");
+    let copy = tree.file("copy.pdf", b"the same bytes");
     let index = index_of(Vec::new());
     let deps = Deps {
         index: &index,
@@ -276,21 +307,47 @@ fn an_index_only_run_does_not_walk() {
         trash: &refusing_trash,
     };
     let options = Options {
-        anchor: anchor.clone(),
-        index_only: true,
         roots: vec![tree.dir.clone()],
-        include_empty: false,
+        ..Options::new(anchor)
     };
     let scan = duplicates::scan(&options, &deps).expect("scanned");
-    assert!(scan.sources.index, "--index-only never turns the index off");
-    assert!(!scan.sources.walk);
-    assert_eq!(scan.sources.walk_hits, 0);
+    assert!(scan.sources.walk, "a named root is a request to walk");
+    assert_eq!(scan.sources.roots, vec![tree.dir.clone()]);
+    assert_eq!(scan.count(CopyState::Identical), 1, "{:?}", scan.copies);
+    assert_eq!(scan.copies[0].path, copy);
+}
+
+#[test]
+fn the_flag_walks_the_named_roots_and_nothing_else() {
+    let tree = Fixture::new("walk-flag");
+    let anchor = tree.file("anchor.pdf", b"the same bytes");
+    let inside = tree.file("sub/copy.pdf", b"the same bytes");
+    let outside = tree.file("elsewhere/other.pdf", b"the same bytes");
+    let scope = tree.path("sub");
+    let index = index_of(Vec::new());
+    let deps = Deps {
+        index: &index,
+        walk: &walk_with,
+        trash: &refusing_trash,
+    };
+    let options = Options {
+        walk: true,
+        roots: vec![scope],
+        ..Options::new(anchor)
+    };
+    let scan = duplicates::scan(&options, &deps).expect("scanned");
+    assert!(scan.sources.walk);
+    assert_eq!(scan.count(CopyState::Identical), 1, "{:?}", scan.copies);
     assert_eq!(
-        scan.sources.index_hits, 0,
-        "the stand-in index knows nothing"
+        scan.copies[0].path, inside,
+        "only the named root was walked"
     );
-    assert!(scan.copies.is_empty());
-    assert!(copy.exists());
+    assert!(outside.exists(), "a copy outside the root is untouched");
+    assert!(
+        !scan.copies.iter().any(|copy| copy.path == outside),
+        "the walk stays inside its roots: {:?}",
+        scan.copies
+    );
 }
 
 #[test]
@@ -517,15 +574,13 @@ fn help_lists_the_command_and_its_flags() {
     let output = run_kaseifu(&["duplicates", "--help"]);
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
-    for flag in [
-        "--execute",
-        "--index-only",
-        "--root",
-        "--include-empty",
-        "--yes",
-    ] {
+    for flag in ["--execute", "--walk", "--root", "--include-empty", "--yes"] {
         assert!(text.contains(flag), "missing {flag}: {text}");
     }
+    assert!(
+        !text.contains("--index-only"),
+        "the flag this release drops is not offered: {text}"
+    );
     assert!(text.is_ascii(), "the help stays ASCII: {text}");
 }
 

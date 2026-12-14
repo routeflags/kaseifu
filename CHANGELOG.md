@@ -13,13 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (issue #69).** It takes one file - the anchor, which is never moved - and
   compares every candidate by size, then by device and inode (a hard link is the
   same file, not a copy), then by SHA-256, so only a byte-identical file is a
-  copy and a size match with different bytes is not reported at all. Two sources
-  answer by default: the Spotlight index, asked once for the exact size with no
-  scope so every indexed local volume replies, and a walk of the home directory
-  (or each `--root`) for the copy the index has not seen yet - measured on this
-  Mac, a file written in `$HOME` was still missing from a size query after 60 s,
-  so `--index-only` exists, is faster, and says in its own output that it may
-  have missed a copy. Candidates are merged by path, and a candidate whose size
+  copy and a size match with different bytes is not reported at all. Discovery
+  has two sources, and they are separate: the **Spotlight index is the default**
+  and the only source a plain run reads, asked once for the exact size with no
+  scope so every indexed local volume replies (2.33 s measured); `--walk` adds
+  the second source, a walk of the home directory (or of each `--root`, which
+  turns the walk on by itself) for the copy the index has not seen yet. The walk
+  is not redundant - measured on this Mac, a file written in `$HOME` was still
+  missing from a size query after 60 s - so the default can miss an unindexed
+  copy, the `sources:` line says the walk is off and names `--walk`, and a run
+  that found no candidate at all adds one line saying the index knows no other
+  file of this size and that `--walk` searches the disk. A walk of a home
+  directory took 218 s in the same measurement, which is why it is an option and
+  not the default. Candidates are merged by path, and a candidate whose size
   changed since the index was written is dropped before it is read. A file of
   the anchor's size inside a macOS Library tree, a system tree, a cache or
   temporary area, the Trash or index areas, or another user's home folder is

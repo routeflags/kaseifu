@@ -1,13 +1,15 @@
 //! Where the candidates come from, and which of them kaseifu may touch.
 //!
-//! Two sources, both on by default (owner decision, 2026-12-13):
+//! Two sources, separated by the owner's decision of 2026-12-13 (the index is
+//! the default, the walk is an option):
 //!
 //! - **the Spotlight index**, queried once for the anchor's exact size with no
 //!   scope, so every indexed local volume answers. Measured on this machine: a
 //!   file written in `$HOME` was still not returned by a size query after 60
-//!   seconds, which is why the index cannot be the only source.
-//! - **a walk**, by default of the home directory, with `--root DIR` naming
-//!   more. It is what finds a copy the index has not seen yet.
+//!   seconds, which is why the index alone can miss a copy.
+//! - **a walk**, asked for by `--walk` or implied by a named `--root`, over the
+//!   home directory by default. It is what finds a copy the index has not seen
+//!   yet.
 //!
 //! The walk is bounded by the same protection rules the report uses: a
 //! directory kaseifu would never move a file out of is never entered, and the
