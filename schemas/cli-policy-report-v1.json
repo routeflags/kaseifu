@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-policy-report-v1",
+  "title": "CliPolicyReport",
+  "type": "object",
+  "required": [
+    "policy"
+  ],
+  "properties": {
+    "policy": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "action",
+            "file",
+            "status",
+            "detail",
+            "rule",
+            "created_file",
+            "block"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "add"
+              ]
+            },
+            "file": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "preview",
+                "added"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            },
+            "rule": {
+              "type": "integer"
+            },
+            "created_file": {
+              "type": "boolean"
+            },
+            "block": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "action",
+            "file",
+            "rules"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "list"
+              ]
+            },
+            "file": {
+              "type": "string"
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "index",
+                  "label",
+                  "name",
+                  "match_glob",
+                  "match_contains",
+                  "match_text_contains",
+                  "destination",
+                  "reason"
+                ],
+                "properties": {
+                  "index": {
+                    "type": "integer"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "match_glob": {
+                    "type": "string"
+                  },
+                  "match_contains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "match_text_contains": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "destination": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

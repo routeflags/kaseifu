@@ -98,6 +98,8 @@ JSON (`--format json`) is one `cluster` object:
 | `destination_mode` | `default_dirs`, `to` or `in_place`. |
 | `destination_base` | The `--to` directory, `null` otherwise. |
 | `executed`, `creates_directory`, `by_date` | Flags of this run. |
+| `files`, `bytes`, `group_count` | Run-level totals over `groups[]` (issue #71): the members, the bytes and how many groups the run files, so a script does not sum `file_count` and `bytes` itself. `files` and `bytes` use the same words as `upload`'s totals. |
+| `created_directories` | How many directories this run created, or would create in a dry run, counted once each across groups (a parent shared by two groups is one directory). After `--execute` it counts the directories the batches kept; a group that filed nothing removes what it made. |
 | `groups[]` | `name`, `date`, `kind`, `extension`, `directory`, `destination_base`, `create_directories`, `file_count`, `bytes`, `examples`, `candidates`, `name_source`, `assignments[]`, `error`. |
 | `assignments[]` | Per file: `source`, `destination`, `operation_id`, `error`. |
 | `ungrouped`, `undated`, `already_in_destination` | Source paths left in place, by reason. |
@@ -106,7 +108,10 @@ JSON (`--format json`) is one `cluster` object:
 | `batch_id` | Additive, after `--execute`. |
 
 `by_date`, `groups[].date` and `undated` are additive: a run without `--by-date`
-prints `false`, `null` and `[]`, and every other key keeps its meaning.
+prints `false`, `null` and `[]`, and every other key keeps its meaning. The
+run-level totals (`files`, `bytes`, `group_count`, `created_directories`) are
+additive too (issue #71); the per-group keys keep their names, types and
+meanings. `schemas/cli-cluster-run-v1.json` shows the whole document.
 `groups[].date` is the folder name (`2026-11-09`), so the text report's date
 label, the JSON `date` and the last element of `groups[].directory` are the
 same string.

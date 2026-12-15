@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-watch-line-v1",
+  "title": "CliWatchLine",
+  "description": "One JSON Lines object printed by watch --format json.",
+  "type": "object",
+  "required": [
+    "watch"
+  ],
+  "properties": {
+    "watch": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "event",
+            "roots",
+            "search_scope",
+            "mode"
+          ],
+          "properties": {
+            "event": {
+              "enum": [
+                "start"
+              ]
+            },
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "search_scope": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "mode": {
+              "enum": [
+                "dry-run",
+                "execute"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "event",
+            "path"
+          ],
+          "properties": {
+            "event": {
+              "enum": [
+                "ignored",
+                "detected",
+                "moved",
+                "would-move",
+                "refused",
+                "unplanable",
+                "failed"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

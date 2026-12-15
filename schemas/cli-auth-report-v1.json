@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-auth-report-v1",
+  "title": "CliAuthReport",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "provider",
+        "api_key_configured",
+        "storage",
+        "api_key_source",
+        "key_source_mode",
+        "key_source_default",
+        "endpoint"
+      ],
+      "properties": {
+        "provider": {
+          "enum": [
+            "jev"
+          ]
+        },
+        "api_key_configured": {
+          "type": "boolean"
+        },
+        "storage": {
+          "type": "string"
+        },
+        "api_key_source": {
+          "type": "string"
+        },
+        "key_source_mode": {
+          "enum": [
+            "auto",
+            "env",
+            "keychain"
+          ]
+        },
+        "key_source_default": {
+          "type": "boolean"
+        },
+        "endpoint": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "stored",
+        "reason",
+        "key_source_mode"
+      ],
+      "properties": {
+        "stored": {
+          "enum": [
+            false
+          ]
+        },
+        "reason": {
+          "enum": [
+            "env-mode"
+          ]
+        },
+        "key_source_mode": {
+          "enum": [
+            "auto",
+            "env",
+            "keychain"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "stored",
+        "unchanged"
+      ],
+      "properties": {
+        "stored": {
+          "enum": [
+            false
+          ]
+        },
+        "unchanged": {
+          "enum": [
+            true
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "stored"
+      ],
+      "properties": {
+        "stored": {
+          "enum": [
+            true
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "removed",
+        "reason",
+        "key_source_mode"
+      ],
+      "properties": {
+        "removed": {
+          "enum": [
+            false
+          ]
+        },
+        "reason": {
+          "enum": [
+            "env-mode"
+          ]
+        },
+        "key_source_mode": {
+          "enum": [
+            "auto",
+            "env",
+            "keychain"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "removed",
+        "reason"
+      ],
+      "properties": {
+        "removed": {
+          "enum": [
+            false
+          ]
+        },
+        "reason": {
+          "enum": [
+            "not-found",
+            "cancelled"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "removed"
+      ],
+      "properties": {
+        "removed": {
+          "enum": [
+            true
+          ]
+        }
+      }
+    }
+  ]
+}

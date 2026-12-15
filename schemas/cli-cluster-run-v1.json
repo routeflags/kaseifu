@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-cluster-run-v1",
+  "title": "CliClusterRun",
+  "type": "object",
+  "required": [
+    "cluster"
+  ],
+  "properties": {
+    "cluster": {
+      "type": "object",
+      "required": [
+        "directory",
+        "destination_mode",
+        "destination_base",
+        "executed",
+        "creates_directory",
+        "by_date",
+        "groups",
+        "ungrouped",
+        "undated",
+        "already_in_destination",
+        "directories_left_alone",
+        "skipped",
+        "naming",
+        "batch_id",
+        "files",
+        "bytes",
+        "group_count",
+        "created_directories"
+      ],
+      "properties": {
+        "directory": {
+          "type": "string"
+        },
+        "destination_mode": {
+          "enum": [
+            "default_dirs",
+            "to",
+            "in_place"
+          ]
+        },
+        "destination_base": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "executed": {
+          "type": "boolean"
+        },
+        "creates_directory": {
+          "type": "boolean"
+        },
+        "by_date": {
+          "type": "boolean"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "date",
+              "kind",
+              "extension",
+              "directory",
+              "destination_base",
+              "create_directories",
+              "file_count",
+              "bytes",
+              "examples",
+              "candidates",
+              "name_source",
+              "assignments",
+              "error"
+            ],
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "extension": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "directory": {
+                "type": "string"
+              },
+              "destination_base": {
+                "type": "string"
+              },
+              "create_directories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "file_count": {
+                "type": "integer"
+              },
+              "bytes": {
+                "type": "integer"
+              },
+              "examples": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "name_source": {
+                "enum": [
+                  "jev",
+                  "fallback"
+                ]
+              },
+              "assignments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "source",
+                    "destination",
+                    "operation_id",
+                    "error"
+                  ],
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "destination": {
+                      "type": "string"
+                    },
+                    "operation_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "ungrouped": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "undated": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "already_in_destination": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "directories_left_alone": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "naming": {
+          "type": "object",
+          "required": [
+            "mode",
+            "note",
+            "jev_groups",
+            "fallback_groups"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "type",
+                "auto",
+                "model",
+                "date"
+              ]
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "jev_groups": {
+              "type": "integer"
+            },
+            "fallback_groups": {
+              "type": "integer"
+            }
+          }
+        },
+        "batch_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "description": "Total members in groups[]; the run-level total the per-group file_count adds up to.",
+          "type": "integer"
+        },
+        "bytes": {
+          "description": "Total bytes over groups[]; the run-level total the per-group bytes adds up to.",
+          "type": "integer"
+        },
+        "group_count": {
+          "description": "Number of entries in groups[].",
+          "type": "integer"
+        },
+        "created_directories": {
+          "description": "Number of directories this run created (--execute), or would create (dry run), counted once each across groups.",
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

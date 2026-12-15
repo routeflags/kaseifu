@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-inspect-file-context-v1",
+  "title": "CliInspectFileContext",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "target",
+    "directory_context",
+    "evidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "file-context-v1"
+      ]
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "path",
+        "filename",
+        "extension",
+        "size_bytes",
+        "modified_at"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "extension": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size_bytes": {
+          "type": "integer"
+        },
+        "modified_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "directory_context": {
+      "type": "object",
+      "required": [
+        "current",
+        "parent",
+        "entries"
+      ],
+      "properties": {
+        "current": {
+          "type": "string"
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "file",
+                  "directory",
+                  "symlink",
+                  "other"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "key",
+          "value"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "Fs",
+              "Dir",
+              "SpotlightMeta",
+              "SpotlightSearch",
+              "Xattr",
+              "Content",
+              "Derived"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {},
+          "attribute": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

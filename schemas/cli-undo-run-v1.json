@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-undo-run-v1",
+  "title": "CliUndoRun",
+  "type": "object",
+  "required": [
+    "undo"
+  ],
+  "properties": {
+    "undo": {
+      "type": "object",
+      "required": [
+        "restored",
+        "failures",
+        "status",
+        "pending_warning"
+      ],
+      "properties": {
+        "restored": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "to",
+              "undone_move_id",
+              "operation_id",
+              "removed_directories"
+            ],
+            "properties": {
+              "to": {
+                "type": "string"
+              },
+              "undone_move_id": {
+                "type": "string"
+              },
+              "operation_id": {
+                "type": "string"
+              },
+              "removed_directories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "error"
+            ],
+            "properties": {
+              "error": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "restored",
+            "partial",
+            "failed",
+            "empty"
+          ]
+        },
+        "pending_warning": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

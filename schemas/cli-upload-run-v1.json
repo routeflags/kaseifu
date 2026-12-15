@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-upload-run-v1",
+  "title": "CliUploadRun",
+  "type": "object",
+  "required": [
+    "upload"
+  ],
+  "properties": {
+    "upload": {
+      "type": "object",
+      "required": [
+        "destination",
+        "bucket",
+        "prefix",
+        "region",
+        "endpoint_url",
+        "executed",
+        "overwrite",
+        "items",
+        "files",
+        "bytes",
+        "failed",
+        "skipped",
+        "empty",
+        "error"
+      ],
+      "properties": {
+        "destination": {
+          "type": "string"
+        },
+        "bucket": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoint_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "executed": {
+          "type": "boolean"
+        },
+        "overwrite": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "bucket",
+              "key",
+              "bytes",
+              "content_type",
+              "etag",
+              "status",
+              "error"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "bucket": {
+                "type": "string"
+              },
+              "key": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "content_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "etag": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "planned",
+                  "uploaded",
+                  "failed",
+                  "skipped",
+                  "empty"
+                ]
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "files": {
+          "type": "integer"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "empty": {
+          "type": "integer"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

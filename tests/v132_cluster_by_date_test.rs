@@ -185,6 +185,10 @@ fn v132_without_the_flag_the_run_is_unchanged_and_makes_no_date_folder() {
         "skipped",
         "naming",
         "batch_id",
+        "files",
+        "bytes",
+        "group_count",
+        "created_directories",
     ] {
         assert!(json["cluster"].get(key).is_some(), "missing {key}");
     }

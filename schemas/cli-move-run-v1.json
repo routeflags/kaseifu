@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-move-run-v1",
+  "title": "CliMoveRun",
+  "type": "object",
+  "required": [
+    "move"
+  ],
+  "properties": {
+    "move": {
+      "type": "object",
+      "required": [
+        "destination_directory",
+        "executed",
+        "create_directories",
+        "items"
+      ],
+      "properties": {
+        "destination_directory": {
+          "type": "string"
+        },
+        "executed": {
+          "type": "boolean"
+        },
+        "create_directories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source",
+              "destination_path",
+              "kind",
+              "operation_id",
+              "error"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "destination_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "enum": [
+                  "file",
+                  "dir",
+                  null
+                ]
+              },
+              "operation_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "batch_id": {
+          "type": "string"
+        },
+        "created_directories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": "string"
+        },
+        "destination_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "dir",
+            null
+          ]
+        },
+        "operation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

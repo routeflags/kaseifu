@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-discover-candidates-v1",
+  "title": "CliDiscoverCandidates",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/candidate"
+  },
+  "$defs": {
+    "candidate": {
+      "type": "object",
+      "required": [
+        "id",
+        "path",
+        "score",
+        "evidence_count",
+        "reasons",
+        "origin"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "evidence_count": {
+          "type": "integer"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "origin": {
+          "enum": [
+            "spotlight",
+            "prior"
+          ]
+        }
+      }
+    }
+  }
+}

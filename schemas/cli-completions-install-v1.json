@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-completions-install-v1",
+  "title": "CliCompletionsInstall",
+  "type": "object",
+  "required": [
+    "shell",
+    "path",
+    "status"
+  ],
+  "properties": {
+    "shell": {
+      "enum": [
+        "zsh"
+      ]
+    },
+    "path": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "installed",
+        "unchanged"
+      ]
+    }
+  }
+}

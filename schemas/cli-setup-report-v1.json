@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-setup-report-v1",
+  "title": "CliSetupReport",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "endpoint",
+        "model",
+        "api_key_configured",
+        "api_key_in_keychain",
+        "api_key_source",
+        "key_source_mode",
+        "key_source_default"
+      ],
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "api_key_configured": {
+          "type": "boolean"
+        },
+        "api_key_in_keychain": {
+          "type": "boolean"
+        },
+        "api_key_source": {
+          "type": "string"
+        },
+        "key_source_mode": {
+          "enum": [
+            "auto",
+            "env",
+            "keychain"
+          ]
+        },
+        "key_source_default": {
+          "type": "boolean"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "endpoint",
+        "model",
+        "api_key_configured",
+        "connectivity"
+      ],
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "api_key_configured": {
+          "type": "boolean"
+        },
+        "connectivity": {
+          "type": "string"
+        }
+      }
+    }
+  ]
+}

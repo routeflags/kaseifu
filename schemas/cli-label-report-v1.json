@@ -1,0 +1,459 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-label-report-v1",
+  "title": "CliLabelReport",
+  "type": "object",
+  "required": [
+    "rename"
+  ],
+  "properties": {
+    "rename": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "target",
+            "current_name",
+            "proposal",
+            "reason",
+            "pattern",
+            "date_source",
+            "operation_id",
+            "perception",
+            "video",
+            "directory"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "proposed",
+                "executed",
+                "held",
+                "noop"
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "current_name": {
+              "type": "string"
+            },
+            "proposal": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "date_source": {
+              "type": "string"
+            },
+            "operation_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "perception": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/perception"
+                }
+              ]
+            },
+            "video": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/video"
+                }
+              ]
+            },
+            "directory": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/directory"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "target",
+            "proposals",
+            "conflicts",
+            "held",
+            "noop",
+            "truncated",
+            "applied",
+            "undo_last",
+            "undo_batch",
+            "items"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "proposed",
+                "applied",
+                "partially applied",
+                "not applied"
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "proposals": {
+              "type": "integer"
+            },
+            "conflicts": {
+              "type": "integer"
+            },
+            "held": {
+              "type": "integer"
+            },
+            "noop": {
+              "type": "integer"
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "applied": {
+              "type": "integer"
+            },
+            "undo_last": {
+              "type": "integer"
+            },
+            "undo_batch": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "target",
+                  "current_name",
+                  "proposal",
+                  "pattern",
+                  "date_source",
+                  "status",
+                  "reason",
+                  "operation_id"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "string"
+                  },
+                  "current_name": {
+                    "type": "string"
+                  },
+                  "proposal": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "pattern": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "date_source": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "proposed",
+                      "conflict",
+                      "held",
+                      "noop",
+                      "executed",
+                      "failed"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "operation_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "guidance"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "builtin",
+            "presets"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "patterns"
+              ]
+            },
+            "builtin": {
+              "type": "boolean"
+            },
+            "presets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "template",
+                  "date_format"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "template": {
+                    "type": "string"
+                  },
+                  "date_format": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "preset",
+            "template"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "saved"
+              ]
+            },
+            "preset": {
+              "type": "string"
+            },
+            "template": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "preset"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "deleted"
+              ]
+            },
+            "preset": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "default"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "default"
+              ]
+            },
+            "default": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "perception": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "labels",
+            "text"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "labels"
+              ]
+            },
+            "labels": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "label",
+                  "confidence"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "confidence": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "text": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "reason"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "unavailable"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "video": {
+      "type": "object",
+      "required": [
+        "frames"
+      ],
+      "properties": {
+        "frames": {
+          "type": "integer"
+        },
+        "duration_seconds": {
+          "type": "number"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "frame_rate": {
+          "type": "number"
+        },
+        "creation_date": {
+          "type": "string"
+        }
+      }
+    },
+    "directory": {
+      "type": "object",
+      "required": [
+        "total_entries",
+        "file_count",
+        "directory_count",
+        "truncated",
+        "extensions"
+      ],
+      "properties": {
+        "total_entries": {
+          "type": "integer"
+        },
+        "file_count": {
+          "type": "integer"
+        },
+        "directory_count": {
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "extension",
+              "count"
+            ],
+            "properties": {
+              "extension": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-duplicates-run-v1",
+  "title": "CliDuplicatesRun",
+  "type": "object",
+  "required": [
+    "duplicates"
+  ],
+  "properties": {
+    "duplicates": {
+      "type": "object",
+      "required": [
+        "anchor",
+        "sources",
+        "copies",
+        "identical",
+        "protected",
+        "linked",
+        "unreadable",
+        "skipped",
+        "size_only_matches",
+        "reclaimable_bytes",
+        "note",
+        "executed",
+        "trashed",
+        "failed",
+        "failures"
+      ],
+      "properties": {
+        "anchor": {
+          "type": "object",
+          "required": [
+            "path",
+            "size",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "size": {
+              "type": "integer"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          }
+        },
+        "sources": {
+          "type": "object",
+          "required": [
+            "index",
+            "walk",
+            "index_hits",
+            "walk_hits",
+            "candidates",
+            "roots",
+            "skipped_roots",
+            "walk_symlinks",
+            "walk_errors",
+            "index_error",
+            "index_truncated"
+          ],
+          "properties": {
+            "index": {
+              "type": "boolean"
+            },
+            "walk": {
+              "type": "boolean"
+            },
+            "index_hits": {
+              "type": "integer"
+            },
+            "walk_hits": {
+              "type": "integer"
+            },
+            "candidates": {
+              "type": "integer"
+            },
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "skipped_roots": {
+              "type": "integer"
+            },
+            "walk_symlinks": {
+              "type": "integer"
+            },
+            "walk_errors": {
+              "type": "integer"
+            },
+            "index_error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "index_truncated": {
+              "type": "boolean"
+            }
+          }
+        },
+        "copies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "state",
+              "size",
+              "reason",
+              "action",
+              "trash_path",
+              "error"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "identical",
+                  "protected",
+                  "linked",
+                  "unreadable",
+                  "skipped"
+                ]
+              },
+              "size": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "action": {
+                "enum": [
+                  "kept",
+                  "trashed",
+                  "failed"
+                ]
+              },
+              "trash_path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "identical": {
+          "type": "integer"
+        },
+        "protected": {
+          "type": "integer"
+        },
+        "linked": {
+          "type": "integer"
+        },
+        "unreadable": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "size_only_matches": {
+          "type": "integer"
+        },
+        "reclaimable_bytes": {
+          "type": "integer"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "executed": {
+          "type": "boolean"
+        },
+        "trashed": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "failures": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

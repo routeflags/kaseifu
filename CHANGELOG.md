@@ -9,6 +9,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **JSON Schema for every `--format json` document and `kaseifu schema <command>`
+  (issue #71).** A script that reads kaseifu's JSON had only the prose tables in
+  `documents/reference/cli/*.md` to learn each document's shape. `schemas/` now
+  holds one draft 2020-12 schema per command that prints JSON
+  (`cli-<command>-<what>-v1.json`), embedded in the binary with `include_str!`
+  the way the agent skill is embedded, and `kaseifu schema <command>` prints it
+  to stdout without writing anything or applying `--format` (like `skill show`).
+  An unknown or missing command exits 2 and lists the commands that have a
+  schema; `usage` is the no-subcommand guidance and `rename` answers as the
+  alias of `label`. The per-command envelope is unchanged (`cluster`,
+  `duplicates`, `upload`, `move`, `undo`, `label`, `policy` and `skill` keep
+  their wrapper; `inspect`, `classify`, `config`, `auth`, `doctor`, `uninstall`
+  and `completions --install` stay flat; `watch` stays JSON Lines) and is now
+  documented in one table in `documents/reference/cli.md`, with a page in
+  `documents/reference/cli/schema.md`. `cluster --format json` gains run-level
+  totals — `files`, `bytes`, `group_count` and `created_directories` (the number
+  of directories the run created, or would create in a dry run) — so a script
+  no longer has to add `groups[].file_count` and `groups[].bytes` together;
+  every existing key keeps its name, type and meaning. A test validates the
+  documents the binary prints against the schemas with a small structural walk
+  (`type`, `required`, `properties`, `items`, `enum`, `oneOf`, local `$ref`) and
+  adds no validation crate. `src/schema.rs`, `schemas/cli-*-v1.json`,
+  `src/main.rs`, `src/cluster/mod.rs`, `tests/v147_cli_schema_test.rs`,
+  `tests/v147_cluster_totals_test.rs`, `tests/support/schema.rs`.
+
 - **`kaseifu duplicates` finds a file's copies and moves the extras to the Trash
   (issue #69).** It takes one file - the anchor, which is never moved - and
   compares every candidate by size, then by device and inode (a hard link is the

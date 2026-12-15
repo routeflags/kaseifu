@@ -42,6 +42,7 @@ use kaseifu::uninstall;
 use kaseifu::watch::coordinator::WatchConfig;
 use kaseifu::watch::runner;
 use kaseifu::{context, discovery, normalize};
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -647,6 +648,16 @@ enum Commands {
         #[command(subcommand)]
         action: PolicyCommands,
     },
+
+    /// Print the JSON Schema for one command's --format json document.
+    ///
+    /// The schema comes from the binary and goes to stdout; nothing is written
+    /// and --format does not apply. An unknown or missing command exits 2 and
+    /// lists the commands that have a schema.
+    Schema {
+        /// Command name whose JSON document schema to print.
+        command: Option<String>,
+    },
 }
 
 /// `auth` subcommands (the key itself is never a CLI argument).
@@ -813,6 +824,7 @@ async fn run() -> Result<()> {
             | Some(Commands::Uninstall { .. })
             | Some(Commands::Skill { .. })
             | Some(Commands::Policy { .. })
+            | Some(Commands::Schema { .. })
     ) {
         kaseifu::completion::refresh_if_stale(&mut Cli::command());
     }
@@ -978,7 +990,8 @@ async fn dispatch(
         | Commands::Config { .. }
         | Commands::Doctor { .. }
         | Commands::Uninstall { .. }
-        | Commands::Completions { .. }) => dispatch_support(support, format, overrides).await,
+        | Commands::Completions { .. }
+        | Commands::Schema { .. }) => dispatch_support(support, format, overrides).await,
     }
 }
 
@@ -1008,6 +1021,7 @@ async fn dispatch_support(
             install,
             dir,
         } => handle_completions(shell, install, dir, format),
+        Commands::Schema { command } => handle_schema(command),
         _ => unreachable!("only support commands reach dispatch_support"),
     }
 }
@@ -2600,6 +2614,13 @@ fn cluster_report_document(
         })
         .collect();
 
+    // Run-level totals (issue #71): the per-group counts add up to these,
+    // so a script reads them without summing groups[]. `files` and `bytes`
+    // use the same words as `upload`; `created_directories` counts the
+    // directories this run created, or would create in a dry run, once each.
+    let files: usize = plan.groups.iter().map(|group| group.members.len()).sum();
+    let bytes: u64 = plan.groups.iter().map(|group| group.bytes()).sum();
+    let created_directories = cluster_created_directory_count(plan, outcome);
     serde_json::json!({
         "directory": plan.root.to_string_lossy(),
         "destination_mode": plan.destination.as_str(),
@@ -2610,6 +2631,10 @@ fn cluster_report_document(
         "executed": executed,
         "creates_directory": plan.creates_directory,
         "by_date": plan.by_date,
+        "files": files,
+        "bytes": bytes,
+        "group_count": plan.groups.len(),
+        "created_directories": created_directories,
         "groups": groups,
         "ungrouped": plan.ungrouped.iter().map(|member| member.source.to_string_lossy().to_string()).collect::<Vec<_>>(),
         "undated": plan.undated.iter().map(|member| member.source.to_string_lossy().to_string()).collect::<Vec<_>>(),
@@ -2626,6 +2651,32 @@ fn cluster_report_document(
         },
         "batch_id": outcome.map(|outcome| outcome.batch_id.clone()),
     })
+}
+
+/// How many directories this run created (or would create in a dry run).
+///
+/// A group's own `create_directories` list repeats shared ancestors across
+/// groups, so the run-level number counts each path once. An executed run
+/// reports the `created_directories` its batches kept (a batch that filed
+/// nothing removes what it made); a dry run reports the planned levels.
+fn cluster_created_directory_count(
+    plan: &cluster::ClusterPlan,
+    outcome: Option<&cluster::ClusterOutcome>,
+) -> usize {
+    let mut directories: BTreeSet<PathBuf> = BTreeSet::new();
+    match outcome {
+        Some(outcome) => {
+            for group in &outcome.groups {
+                directories.extend(group.created_directories.iter().cloned());
+            }
+        }
+        None => {
+            for group in &plan.groups {
+                directories.extend(group.batch.missing_directories.iter().cloned());
+            }
+        }
+    }
+    directories.len()
 }
 
 /// Bytes as a short human-readable string (decimal units; the report is text).
@@ -3267,7 +3318,14 @@ fn emit_rename_report(format: OutputFormat, report: &RenameReport) {
     if report.status == "proposed" {
         lines.push("mode: dry-run (pass --execute to rename)".to_string());
     }
-    let json = serde_json::json!({
+    let json = rename_report_json(report).to_string();
+    emit_report(format, "Label", &lines, &json);
+}
+
+/// The single-target `label` JSON document (kept separate so the schema
+/// test can validate the document the command prints).
+fn rename_report_json(report: &RenameReport) -> serde_json::Value {
+    serde_json::json!({
         "rename": {
             "target": report.target.display().to_string(),
             "current_name": report.current_name,
@@ -3282,8 +3340,6 @@ fn emit_rename_report(format: OutputFormat, report: &RenameReport) {
             "directory": report.directory.map(directory_json),
         }
     })
-    .to_string();
-    emit_report(format, "Label", &lines, &json);
 }
 
 /// `rename <file>`: dry-run proposal or `--execute` rename.
@@ -4713,6 +4769,42 @@ fn handle_completions(
     Ok(())
 }
 
+// --- schema ------------------------------------------
+
+/// `schema <command>`: print the embedded JSON Schema for a command's
+/// `--format json` document (issue #71).
+///
+/// stdout is the only effect: the bytes come from the binary (`include_str!`),
+/// nothing is written and `--format` does not apply. An unknown or missing
+/// command is a usage error (exit 2) that lists the command names that have a
+/// schema.
+fn handle_schema(command: Option<String>) -> Result<()> {
+    let Some(command) = command else {
+        schema_usage_error(None);
+    };
+    let Some(document) = kaseifu::schema::document_for(&command) else {
+        schema_usage_error(Some(&command));
+    };
+    let mut stdout = std::io::stdout();
+    stdout.write_all(document.json.as_bytes())?;
+    stdout.flush()?;
+    Ok(())
+}
+
+/// Refuse a `schema` request with exit 2 and name the available commands.
+fn schema_usage_error(unknown: Option<&str>) -> ! {
+    let available = kaseifu::schema::commands().join(", ");
+    let message = match unknown {
+        Some(name) => {
+            format!("unknown schema command: {name}\ncommands with a schema: {available}")
+        }
+        None => format!(
+            "missing command: name one of the commands that has a schema\ncommands with a schema: {available}"
+        ),
+    };
+    exit_with_code(2, &message)
+}
+
 // --- policy ------------------------------------------
 
 /// `policy`: append one rule to `.kaseifu.toml`, or list what it holds.
@@ -4988,3 +5080,125 @@ fn key_prompt_needed(plan: &uninstall::UninstallPlan, yes: bool) -> bool {
 /// Non-TTY guidance for `uninstall --execute --remove-key` (ZC-11).
 const UNINSTALL_NON_TTY_KEY_GUIDANCE: &str = "deleting the Keychain API key asks for confirmation, and that needs a terminal (stdin is not a TTY)\n\
 pass --yes to delete it without asking, or drop --remove-key/--purge to keep it";
+
+#[cfg(test)]
+mod schema_tests {
+    mod support {
+        pub mod schema {
+            include!("../tests/support/schema.rs");
+        }
+    }
+
+    use super::*;
+    use kaseifu::models::file_context::{DirectoryFacts, ExtensionCount, PerceptionLabel};
+    use kaseifu::rename::service::{DirectoryReport, PerceptionReport, VideoReport};
+
+    fn schema(command: &str) -> serde_json::Value {
+        let document = kaseifu::schema::document_for(command).expect("schema document");
+        serde_json::from_str(document.json).expect("schema is JSON")
+    }
+
+    fn assert_valid(command: &str, document: &serde_json::Value) {
+        if let Err(error) = support::schema::validate(document, &schema(command)) {
+            panic!("{command} document does not match its schema: {error}\n{document}");
+        }
+    }
+
+    fn report(status: &str) -> RenameReport<'_> {
+        RenameReport {
+            current_name: "IMG_0001.jpg",
+            proposal: Some("2026-12-16_holiday.jpg"),
+            pattern: "P02",
+            date_source: "modified",
+            status,
+            reason: None,
+            operation_id: None,
+            target: Path::new("/tmp/IMG_0001.jpg"),
+            perception: None,
+            video: None,
+            directory: None,
+        }
+    }
+
+    #[test]
+    fn a_single_label_report_matches_the_label_schema() {
+        assert_valid("label", &rename_report_json(&report("proposed")));
+        assert_valid("label", &rename_report_json(&report("executed")));
+
+        let perception = PerceptionReport::Labels {
+            labels: vec![PerceptionLabel {
+                label: "cat".to_string(),
+                confidence: 0.9,
+            }],
+            text: vec!["hello".to_string()],
+        };
+        let video = VideoReport {
+            info: kaseifu::models::file_context::VideoInfo {
+                duration_seconds: Some(1.5),
+                ..Default::default()
+            },
+            frames: 2,
+        };
+        let directory = DirectoryReport {
+            facts: DirectoryFacts {
+                total_entries: 2,
+                file_count: 1,
+                directory_count: 1,
+                truncated: false,
+                files: vec!["a.jpg".to_string()],
+                folders: vec!["sub".to_string()],
+                extensions: vec![ExtensionCount {
+                    extension: "jpg".to_string(),
+                    count: 1,
+                }],
+            },
+        };
+        let full = RenameReport {
+            perception: Some(&perception),
+            video: Some(&video),
+            directory: Some(&directory),
+            status: "held",
+            reason: Some("no theme"),
+            ..report("held")
+        };
+        assert_valid("label", &rename_report_json(&full));
+
+        let unavailable = PerceptionReport::Unavailable("no bridge".to_string());
+        let held = RenameReport {
+            perception: Some(&unavailable),
+            ..report("held")
+        };
+        assert_valid("label", &rename_report_json(&held));
+    }
+
+    #[test]
+    fn a_label_batch_report_matches_the_label_schema() {
+        let preview = BatchReport {
+            root: PathBuf::from("/tmp/batch"),
+            items: vec![BatchItem {
+                target: PathBuf::from("/tmp/batch/a.txt"),
+                current_name: "a.txt".to_string(),
+                outcome: BatchOutcome::Conflict {
+                    reason: "two items would write one name".to_string(),
+                },
+                applied: None,
+            }],
+            truncated: false,
+            batch_id: None,
+        };
+        assert_valid("label", &batch_json(&preview, BatchPhase::Preview));
+
+        let applied = BatchReport {
+            root: PathBuf::from("/tmp/batch"),
+            items: vec![BatchItem {
+                target: PathBuf::from("/tmp/batch/a.txt"),
+                current_name: "a.txt".to_string(),
+                outcome: BatchOutcome::Noop,
+                applied: Some(Applied::Executed("op-1".to_string())),
+            }],
+            truncated: true,
+            batch_id: Some("batch-1".to_string()),
+        };
+        assert_valid("label", &batch_json(&applied, BatchPhase::Result));
+    }
+}

@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-config-report-v1",
+  "title": "CliConfigReport",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "jev",
+        "classifier",
+        "operations",
+        "inactive_settings",
+        "language",
+        "discovery",
+        "metadata",
+        "api_key_configured"
+      ],
+      "properties": {
+        "jev": {
+          "type": "object",
+          "required": [
+            "endpoint",
+            "model"
+          ],
+          "properties": {
+            "endpoint": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            }
+          }
+        },
+        "classifier": {
+          "type": "object",
+          "required": [
+            "thresholds"
+          ],
+          "properties": {
+            "thresholds": {
+              "type": "object",
+              "required": [
+                "auto_move_confidence",
+                "auto_move_margin",
+                "review_confidence"
+              ],
+              "properties": {
+                "auto_move_confidence": {
+                  "type": "number"
+                },
+                "auto_move_margin": {
+                  "type": "number"
+                },
+                "review_confidence": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        "operations": {
+          "type": "object",
+          "required": [
+            "dry_run",
+            "enable_undo"
+          ],
+          "properties": {
+            "dry_run": {
+              "type": "boolean"
+            },
+            "enable_undo": {
+              "type": "boolean"
+            }
+          }
+        },
+        "inactive_settings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "language": {
+          "type": "string"
+        },
+        "discovery": {
+          "type": "object",
+          "required": [
+            "roots"
+          ],
+          "properties": {
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "required": [
+            "image",
+            "privacy",
+            "weather"
+          ],
+          "properties": {
+            "image": {
+              "type": "object",
+              "required": [
+                "enabled",
+                "spotlight",
+                "exif_fallback"
+              ],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "spotlight": {
+                  "type": "boolean"
+                },
+                "exif_fallback": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "privacy": {
+              "type": "object",
+              "required": [
+                "send_capture_time_to_jev",
+                "send_gps_to_jev"
+              ],
+              "properties": {
+                "send_capture_time_to_jev": {
+                  "type": "boolean"
+                },
+                "send_gps_to_jev": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "weather": {
+              "type": "object",
+              "required": [
+                "enabled"
+              ],
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "api_key_configured": {
+          "type": "boolean"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "updated"
+      ],
+      "properties": {
+        "updated": {
+          "type": "string"
+        }
+      }
+    }
+  ]
+}

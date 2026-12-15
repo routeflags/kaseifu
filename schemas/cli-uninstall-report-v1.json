@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-uninstall-report-v1",
+  "title": "CliUninstallReport",
+  "type": "object",
+  "required": [
+    "mode",
+    "purge",
+    "remove_key",
+    "key_source_mode",
+    "key_source_default",
+    "targets",
+    "totals"
+  ],
+  "properties": {
+    "mode": {
+      "enum": [
+        "dry_run",
+        "execute"
+      ]
+    },
+    "purge": {
+      "type": "boolean"
+    },
+    "remove_key": {
+      "type": "boolean"
+    },
+    "key_source_mode": {
+      "enum": [
+        "auto",
+        "env",
+        "keychain"
+      ]
+    },
+    "key_source_default": {
+      "type": "boolean"
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "action",
+          "status",
+          "detail"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "completion",
+              "config",
+              "journal",
+              "legacy_journal",
+              "keychain",
+              "binary",
+              "moved_files"
+            ]
+          },
+          "action": {
+            "enum": [
+              "remove",
+              "keep"
+            ]
+          },
+          "status": {
+            "enum": [
+              "would_remove",
+              "removed",
+              "kept",
+              "absent",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "operations": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": [
+        "remove_count",
+        "remove_bytes"
+      ],
+      "properties": {
+        "remove_count": {
+          "type": "integer"
+        },
+        "remove_bytes": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

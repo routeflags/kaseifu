@@ -128,6 +128,7 @@ does rename videos.
 | `undo` | Restore files moved by earlier runs, newest first |
 | `setup`, `auth`, `config`, `doctor` | First-time setup, API key, user settings, environment diagnosis |
 | `completions`, `skill`, `uninstall` | Shell completions, the agent skill file, and removal of what kaseifu installed (dry run by default) |
+| `schema` | Print the JSON Schema for one command's `--format json` document |
 
 Options, defaults, exit codes and JSON output for every command are in the
 [CLI reference](documents/reference/cli.md).

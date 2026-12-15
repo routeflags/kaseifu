@@ -1,0 +1,543 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-organize-run-v1",
+  "title": "CliOrganizeRun",
+  "oneOf": [
+    {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/candidate"
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "organize_to"
+      ],
+      "properties": {
+        "organize_to": {
+          "type": "object",
+          "required": [
+            "file",
+            "destination",
+            "destination_path",
+            "executed",
+            "operation_id"
+          ],
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "destination_path": {
+              "type": "string"
+            },
+            "executed": {
+              "type": "boolean"
+            },
+            "operation_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "checkout": {
+              "type": "object",
+              "required": [
+                "another_working_copy",
+                "root",
+                "notice"
+              ],
+              "properties": {
+                "another_working_copy": {
+                  "type": "boolean"
+                },
+                "root": {
+                  "type": "string"
+                },
+                "notice": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "source",
+        "mode",
+        "decision",
+        "policy",
+        "candidate_path",
+        "target_indexed",
+        "outcome"
+      ],
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "dry_run",
+            "execute"
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/decision"
+        },
+        "policy": {
+          "$ref": "#/$defs/decision_action"
+        },
+        "candidate_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target_indexed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/outcome"
+        },
+        "rule": {
+          "type": "object",
+          "required": [
+            "name",
+            "match_glob",
+            "destination",
+            "reason"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "match_glob": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "keywords": {
+          "$ref": "#/$defs/keywords"
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation"
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "candidate": {
+      "type": "object",
+      "required": [
+        "id",
+        "path",
+        "score",
+        "evidence_count",
+        "reasons",
+        "origin"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "evidence_count": {
+          "type": "integer"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "origin": {
+          "enum": [
+            "spotlight",
+            "prior"
+          ]
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": [
+        "destination_id",
+        "confidence",
+        "margin",
+        "action"
+      ],
+      "properties": {
+        "destination_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "margin": {
+          "type": "number"
+        },
+        "action": {
+          "$ref": "#/$defs/decision_action"
+        }
+      }
+    },
+    "decision_action": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "none"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "move_to"
+          ],
+          "properties": {
+            "move_to": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "auto_move"
+          ],
+          "properties": {
+            "auto_move": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "review"
+          ],
+          "properties": {
+            "review": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "leave"
+          ],
+          "properties": {
+            "leave": {
+              "type": "object",
+              "required": [
+                "what"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "recall"
+          ],
+          "properties": {
+            "recall": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "move_to_folder"
+          ],
+          "properties": {
+            "move_to_folder": {
+              "type": "object",
+              "required": [
+                "folder"
+              ],
+              "properties": {
+                "folder": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "delete"
+          ],
+          "properties": {
+            "delete": {
+              "type": "object",
+              "required": [
+                "what"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "archive"
+          ],
+          "properties": {
+            "archive": {
+              "type": "object",
+              "required": [
+                "what"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "destination",
+            "operation_id"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "moved"
+              ]
+            },
+            "destination": {
+              "type": "string"
+            },
+            "operation_id": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "destination"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "would_move"
+              ]
+            },
+            "destination": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "refused"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "kind",
+            "reason"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "unplanable"
+              ]
+            },
+            "kind": {
+              "enum": [
+                "not_auto_move",
+                "unknown_candidate",
+                "source_missing",
+                "source_not_a_file",
+                "destination_not_a_directory",
+                "destination_excluded",
+                "destination_outside_workspace",
+                "destination_in_another_checkout",
+                "collision"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "error"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "move_failed"
+              ]
+            },
+            "error": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "type": "object",
+      "required": [
+        "provided",
+        "sent_to_jev"
+      ],
+      "properties": {
+        "provided": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sent_to_jev": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "explanation": {
+      "type": "object",
+      "required": [
+        "confidence",
+        "margin",
+        "thresholds",
+        "policy",
+        "destination_id",
+        "destination_path",
+        "near_auto_move",
+        "confidence_gap",
+        "margin_gap"
+      ],
+      "properties": {
+        "confidence": {
+          "type": "number"
+        },
+        "margin": {
+          "type": "number"
+        },
+        "thresholds": {
+          "type": "object",
+          "required": [
+            "auto_move_confidence",
+            "auto_move_margin",
+            "review_confidence"
+          ],
+          "properties": {
+            "auto_move_confidence": {
+              "type": "number"
+            },
+            "auto_move_margin": {
+              "type": "number"
+            },
+            "review_confidence": {
+              "type": "number"
+            }
+          }
+        },
+        "policy": {
+          "enum": [
+            "auto_move",
+            "review",
+            "leave"
+          ]
+        },
+        "destination_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "destination_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "near_auto_move": {
+          "type": "boolean"
+        },
+        "confidence_gap": {
+          "type": "number"
+        },
+        "margin_gap": {
+          "type": "number"
+        },
+        "candidate_count": {
+          "type": "integer"
+        },
+        "target_indexed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

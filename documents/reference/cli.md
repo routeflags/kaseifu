@@ -34,7 +34,8 @@ Two consequences matter for scripts:
   `cluster`, `upload`, `duplicates`, `undo`, `doctor`, `config`, `auth`,
   `setup`, `uninstall`, `completions --install`, `skill install`, `skill check`,
   `policy add` and `policy list`; piped `auto` gives their text form. `skill
-  show` prints the embedded file itself, so `--format` does not apply to it.
+  show` prints the embedded file itself and `schema <command>` prints the schema
+  file itself, so `--format` does not apply to either of them.
 - `inspect`, `classify` and the hidden `discover` print JSON whenever the rich
   view is off, so `kaseifu inspect FILE | jq .` needs no flag.
 
@@ -44,6 +45,36 @@ exceptions: `watch --format json` prints one object per line for as long as it
 runs, `organize --select --format json` prints the candidate list instead of
 prompting, and `skill install --scan --format json` prints one document for the
 whole walk.
+
+## JSON documents and their envelopes
+
+A command keeps its own envelope (issue #71 decision 4); the envelope was not
+unified, because every `--format json` key is add-only. Each schema in
+`schemas/cli-*.json` shows the envelope, and `kaseifu schema <command>` prints
+it (`[cli/schema.md](cli/schema.md)`).
+
+| Command | What one invocation prints | Schema |
+|---|---|---|
+| `inspect` | the FileContext document itself (no wrapper) | `cli-inspect-file-context-v1.json` |
+| `classify` | the decision object itself | `cli-classify-decision-v1.json` |
+| `organize` | the report object; `--select --format json` an array of candidates; `--to` a `{"organize_to": {...}}` object | `cli-organize-run-v1.json` |
+| `move` | `{"move": {...}}` | `cli-move-run-v1.json` |
+| `cluster` | `{"cluster": {...}}` | `cli-cluster-run-v1.json` |
+| `upload` | `{"upload": {...}}` | `cli-upload-run-v1.json` |
+| `duplicates` | `{"duplicates": {...}}` | `cli-duplicates-run-v1.json` |
+| `undo` | `{"undo": {...}}` | `cli-undo-run-v1.json` |
+| `watch` | one `{"watch": {...}}` object per line (JSON Lines) | `cli-watch-line-v1.json` |
+| `label` (alias `rename`) | `{"rename": {...}}` | `cli-label-report-v1.json` |
+| `setup` | the settings summary object itself | `cli-setup-report-v1.json` |
+| `auth` | the status or result object itself | `cli-auth-report-v1.json` |
+| `config` | the settings object or `{"updated": ...}` | `cli-config-report-v1.json` |
+| `doctor` | the report object itself | `cli-doctor-report-v1.json` |
+| `uninstall` | the plan/report object itself | `cli-uninstall-report-v1.json` |
+| `completions --install` | the install result object itself | `cli-completions-install-v1.json` |
+| `discover` (hidden) | an array of candidates | `cli-discover-candidates-v1.json` |
+| `policy` | `{"policy": {...}}` | `cli-policy-report-v1.json` |
+| `skill` | `{"skill": {...}}` | `cli-skill-report-v1.json` |
+| no subcommand (`kaseifu --format json`) | the guidance object itself | `cli-usage-guidance-v1.json` (`schema usage`) |
 
 ## Exit codes
 
@@ -80,6 +111,7 @@ reported in the output but the exit code stays 0.
 | `completions` | Print or install a shell completion script. | [cli/completions.md](cli/completions.md) |
 | `skill` | Print, place or check the embedded agent skill file. | [cli/skill.md](cli/skill.md) |
 | `policy` | Append a rule to `.kaseifu.toml`, or list its rules. | [cli/policy.md](cli/policy.md) |
+| `schema` | Print the JSON Schema for one command's `--format json` document. | [cli/schema.md](cli/schema.md) |
 | `discover` | Hidden diagnostic: list candidate destinations for one file. | [cli/discover.md](cli/discover.md) |
 
 The hidden `discover` and the alias `rename` are the only commands that do not

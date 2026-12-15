@@ -105,6 +105,7 @@ src/
 ├── presentation/        # Renderers: rich panels, plain text, JSON
 ├── rename/              # Naming rules: document, image, video, folder, batch
 ├── repo_policy/         # .kaseifu.toml rules and the shared text reader
+├── schema.rs            # Embedded JSON Schema documents for `kaseifu schema`
 ├── semantic/            # Foundation Models bridge + semantic provider
 ├── skill/               # Embedded agent skill + install/check/scan
 ├── storage/             # SQLite journal
@@ -123,7 +124,9 @@ schemas/
 ├── file-context-v1.json
 ├── candidate-destination-v1.json
 ├── jev-decision-v1.json
-└── fm-rename-v1.json   # Rust <-> Swift Foundation Models contract
+├── fm-rename-v1.json   # Rust <-> Swift Foundation Models contract
+└── cli-*-v1.json       # JSON Schema for each command's --format json document
+                        # (embedded by src/schema.rs for `kaseifu schema <command>`)
 
 scripts/
 ├── quality_check.sh     # The one quality gate: local and CI

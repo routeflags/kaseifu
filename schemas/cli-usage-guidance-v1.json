@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-usage-guidance-v1",
+  "title": "CliUsageGuidance",
+  "description": "The no-subcommand guidance printed by kaseifu --format json.",
+  "type": "object",
+  "required": [
+    "about",
+    "commands",
+    "execute_required",
+    "api_key_configured",
+    "help"
+  ],
+  "properties": {
+    "about": {
+      "type": "string"
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "purpose"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "execute_required": {
+      "type": "boolean"
+    },
+    "api_key_configured": {
+      "type": "boolean"
+    },
+    "help": {
+      "type": "string"
+    }
+  }
+}

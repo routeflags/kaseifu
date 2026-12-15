@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-classify-decision-v1",
+  "title": "CliClassifyDecision",
+  "type": "object",
+  "required": [
+    "destination_id",
+    "confidence",
+    "margin",
+    "action"
+  ],
+  "properties": {
+    "destination_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "confidence": {
+      "type": "number"
+    },
+    "margin": {
+      "type": "number"
+    },
+    "action": {
+      "$ref": "#/$defs/decision_action"
+    },
+    "keywords": {
+      "$ref": "#/$defs/keywords"
+    },
+    "explanation": {
+      "$ref": "#/$defs/explanation"
+    }
+  },
+  "$defs": {
+    "decision_action": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "none"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "move_to"
+          ],
+          "properties": {
+            "move_to": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "auto_move"
+          ],
+          "properties": {
+            "auto_move": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "review"
+          ],
+          "properties": {
+            "review": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "leave"
+          ],
+          "properties": {
+            "leave": {
+              "type": "object",
+              "required": [
+                "what"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "recall"
+          ],
+          "properties": {
+            "recall": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "move_to_folder"
+          ],
+          "properties": {
+            "move_to_folder": {
+              "type": "object",
+              "required": [
+                "folder"
+              ],
+              "properties": {
+                "folder": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "delete"
+          ],
+          "properties": {
+            "delete": {
+              "type": "object",
+              "required": [
+                "what"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "archive"
+          ],
+          "properties": {
+            "archive": {
+              "type": "object",
+              "required": [
+                "what"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "type": "object",
+      "required": [
+        "provided",
+        "sent_to_jev"
+      ],
+      "properties": {
+        "provided": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sent_to_jev": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "explanation": {
+      "type": "object",
+      "required": [
+        "confidence",
+        "margin",
+        "thresholds",
+        "policy",
+        "destination_id",
+        "destination_path",
+        "near_auto_move",
+        "confidence_gap",
+        "margin_gap"
+      ],
+      "properties": {
+        "confidence": {
+          "type": "number"
+        },
+        "margin": {
+          "type": "number"
+        },
+        "thresholds": {
+          "type": "object",
+          "required": [
+            "auto_move_confidence",
+            "auto_move_margin",
+            "review_confidence"
+          ],
+          "properties": {
+            "auto_move_confidence": {
+              "type": "number"
+            },
+            "auto_move_margin": {
+              "type": "number"
+            },
+            "review_confidence": {
+              "type": "number"
+            }
+          }
+        },
+        "policy": {
+          "enum": [
+            "auto_move",
+            "review",
+            "leave"
+          ]
+        },
+        "destination_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "destination_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "near_auto_move": {
+          "type": "boolean"
+        },
+        "confidence_gap": {
+          "type": "number"
+        },
+        "margin_gap": {
+          "type": "number"
+        },
+        "candidate_count": {
+          "type": "integer"
+        },
+        "target_indexed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

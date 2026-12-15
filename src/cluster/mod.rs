@@ -243,6 +243,10 @@ pub struct GroupOutcome {
     /// Why the whole group failed (its directory could not be planned/created).
     pub error: Option<String>,
     pub items: Vec<relocate::ItemOutcome>,
+    /// Directories this group's batch created and kept (`relocate::BatchOutcome`),
+    /// so the run-level `created_directories` count reports what happened
+    /// instead of what was planned.
+    pub created_directories: Vec<PathBuf>,
 }
 
 impl GroupOutcome {
@@ -1014,11 +1018,13 @@ pub fn execute(plan: &ClusterPlan, history: &OperationHistory) -> Result<Cluster
                 name: group.name.clone(),
                 error: None,
                 items: outcome.items,
+                created_directories: outcome.created_directories,
             }),
             Err(error) => groups.push(GroupOutcome {
                 name: group.name.clone(),
                 error: Some(error.to_string()),
                 items: Vec::new(),
+                created_directories: Vec::new(),
             }),
         }
     }

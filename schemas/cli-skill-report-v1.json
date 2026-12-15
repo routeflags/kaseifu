@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-skill-report-v1",
+  "title": "CliSkillReport",
+  "type": "object",
+  "required": [
+    "skill"
+  ],
+  "properties": {
+    "skill": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "action",
+            "target",
+            "status",
+            "detail",
+            "embedded_sha256"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "install"
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "preview",
+                "installed",
+                "up_to_date",
+                "refused"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            },
+            "embedded_sha256": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "action",
+            "scan",
+            "targets"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "install"
+              ]
+            },
+            "scan": {
+              "type": "string"
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "target",
+                      "status",
+                      "detail",
+                      "embedded_sha256"
+                    ],
+                    "properties": {
+                      "target": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "preview",
+                          "installed",
+                          "up_to_date",
+                          "refused"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "embedded_sha256": {
+                        "type": "string"
+                      },
+                      "file_sha256": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "target",
+                      "status",
+                      "detail"
+                    ],
+                    "properties": {
+                      "target": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "failed"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "action",
+            "target",
+            "status",
+            "detail",
+            "embedded_sha256",
+            "file_sha256"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "check"
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "match",
+                "stale"
+              ]
+            },
+            "detail": {
+              "type": "string"
+            },
+            "embedded_sha256": {
+              "type": "string"
+            },
+            "file_sha256": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
