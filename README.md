@@ -249,7 +249,9 @@ warnings`, `cargo test --all-targets --all-features`, the complexity report and 
 coverage summary. The gate fails on a new or worsened function at cyclomatic
 complexity 16 or above and reports everything else; the pinned tool versions and
 the contribution flow are in [Development](documents/reference/development.md)
-and [AGENTS.md](AGENTS.md).
+and [AGENTS.md](AGENTS.md). The policy glob model in `proofs/` has a separate
+Lean 4 check (`./proofs/check.sh`, needs elan) against shared vectors; it is
+not part of `scripts/quality_check.sh` or the release build.
 
 ## License
 

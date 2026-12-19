@@ -40,3 +40,19 @@ jobs:
         with:
           name: quality-reports
           path: reports/quality
+
+  proof:
+    name: Proof (Lean)
+    # Separate from the Rust quality job: the proofs need a Lean toolchain
+    # the product build, tests and release never use. proofs/lean-toolchain
+    # pins the version, so the job downloads the same one a developer gets
+    # from elan.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean
+        run: |
+          curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check the glob proofs and vectors
+        run: ./proofs/check.sh

@@ -141,6 +141,7 @@ examples/
 ├── fm_bridge_smoke.rs   # What the Foundation Models bridge answers here
 └── discovery_body_query.rs
 tests/                   # Integration tests (mock Jev, isolated HOME, real binary)
+proofs/                  # Lean 4 model, proofs and shared vectors for repo_policy::glob
 reports/quality/         # Quality reports (git-ignored except baseline.json)
 
 documents/
@@ -183,6 +184,28 @@ store and assert zero `get`/`set`/`delete` calls for `env` mode
 temporary directory with an isolated HOME and a deadline, so a regression
 that reintroduces a blocking Keychain prompt fails instead of hanging
 (`tests/key_source_cli_test.rs`).
+
+## Lean proofs (policy glob)
+
+`proofs/` holds the Lean 4 model and proofs for the repository-policy glob
+matcher (`src/repo_policy/glob.rs`) and the vectors shared with
+`tests/proof_glob_vectors_test.rs`. Lean is not needed by the product build,
+the Rust test suite or the quality gate. Install elan once; `proofs/lean-toolchain`
+pins Lean 4.36.0.
+
+```bash
+cd proofs && ./check.sh
+cargo test --test proof_glob_vectors_test
+cargo test --test proof_glob_vectors_test regenerate_glob_vectors -- --ignored
+```
+
+`./proofs/check.sh` runs `lean Glob.lean` (definitions and proofs) and
+`lean --run Glob.lean` (the shared vectors). CI runs it in the separate
+`proof (Lean)` job of `.github/workflows/rust-quality.yml`. What the proofs
+cover, and what they do not, is in
+`documents/plans/dev/20261219-lean-glob-proof.md`: they are about the Lean
+model, the Rust implementation is tied to it by the shared vectors, and the
+match step budget is not modeled.
 
 ## Quality gate and CI
 
@@ -264,7 +287,10 @@ Linux runner cannot run the suite):
 4. run `bash scripts/quality_check.sh`;
 5. upload `reports/quality` as an artifact, always.
 
-No secrets are involved and no live API key is used.
+No secrets are involved and no live API key is used. A separate
+`proof (Lean)` job on `ubuntu-latest` installs elan and runs
+`./proofs/check.sh`; it needs no Rust toolchain and leaves the quality gate
+unchanged.
 
 A second workflow, `.github/workflows/homebrew-acceptance.yml`, checks the tap the
 way a user installs it (tap, trust, install, run, formula test). It runs on
