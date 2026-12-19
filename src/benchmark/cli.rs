@@ -212,14 +212,15 @@ pub enum Command {
         yes: bool,
     },
 
-    /// Evaluate one system over the frozen manifest. kaseifu, spotlight and
-    /// jev require a ready Spotlight index; bm25, tfidf and random do not.
+    /// Evaluate one system over the frozen manifest. kaseifu, spotlight,
+    /// spotlight-tfidf-or and jev require a ready Spotlight index; bm25, tfidf
+    /// and random do not.
     /// jev additionally needs --jev-candidates (a real Spotlight
     /// candidates-spotlight sidecar) and one of --jev-dry-run (offline
     /// payloads, no API call) or --jev-live (explicit opt-in live pilot, which
     /// also requires --jev-preflight).
     Run {
-        /// kaseifu, bm25, tfidf, spotlight, random or jev.
+        /// kaseifu, bm25, tfidf, spotlight, spotlight-tfidf-or, random or jev.
         #[arg(long, default_value = "kaseifu")]
         system: String,
 
@@ -230,7 +231,8 @@ pub enum Command {
         #[arg(long, default_value_t = DEFAULT_TIMEOUT_MS)]
         timeout_ms: u64,
 
-        /// BM25/TF-IDF index size guard (0 = index every corpus document).
+        /// BM25/TF-IDF/spotlight-tfidf-or index size guard (0 = index every
+        /// corpus document).
         #[arg(long, default_value_t = 0)]
         bm25_max_docs: usize,
 
@@ -2482,6 +2484,9 @@ mod tests {
             other => panic!("unexpected command: {other:?}"),
         }
         assert!(Cli::try_parse_from(["kaseifu-bench", "run", "--system", "spotlight"]).is_ok());
+        assert!(
+            Cli::try_parse_from(["kaseifu-bench", "run", "--system", "spotlight-tfidf-or"]).is_ok()
+        );
         assert!(
             Cli::try_parse_from(["kaseifu-bench", "run", "--candidate-k", "0"]).is_err(),
             "candidate K must be at least 1"

@@ -27,6 +27,7 @@ pub mod qrels;
 pub mod run;
 pub mod scatter;
 pub mod search;
+pub mod spotlight_or;
 pub mod systems;
 
 use std::path::{Component, Path, PathBuf};

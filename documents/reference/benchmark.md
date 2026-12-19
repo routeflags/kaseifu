@@ -38,7 +38,7 @@ related? Discovery's candidate list is exactly that kind of answer.
 The frozen input set is a 100-input D2D manifest, seed 42, candidate depth
 `K = 100`. The manifest is an input: it is never regenerated to fit a result.
 
-## The six systems
+## The systems
 
 | System | Implementation | Information source |
 |---|---|---|
@@ -46,8 +46,12 @@ The frozen input set is a 100-input D2D manifest, seed 42, candidate depth
 | `bm25` | In-memory inverted index over every corpus body, `k1=1.2`, `b=0.75` | corpus bodies |
 | `tfidf` | In-memory cosine similarity over every corpus body | corpus bodies |
 | `spotlight` | Body-term query against the Spotlight index, `mdfind` order (10,000-hit window) | its own full-text index |
+| `spotlight-tfidf-or` | Benchmark-only query variant: up to 3 terms selected from the target file path (basename for candidates) and raw body by TF-IDF, searched as OR over `kMDItemFSName` and `kMDItemTextContent` substring predicates (`cd`), `mdfind` order (10,000-hit window) | the target file path and raw body, plus corpus-wide term document frequencies |
 | `kaseifu` | Product Discovery terms and product document score, corpus-scoped; an input that returns no file is asked once more with three terms (issue #67) | the target's body (`<TEXT>` or the whole file), else name and metadata |
 | `jev` | File-choice rerank over the Spotlight top-20 (at most 20 offered) | the target `<TEXT>` body plus candidate names |
+
+`spotlight-tfidf-or` is an experiment, not a product path: the product query
+shape (`src/discovery/similarity.rs`) is unchanged.
 
 These are end-to-end pipeline results, not retrieval quality under equal
 information: BM25 and TF-IDF read every body, Jev ranks a list someone else
@@ -127,6 +131,7 @@ Summary of the aggregate results; the tables are in the report (see below).
 | The verification and privacy workflow used for every run | [../../.github/skills/trec-robust04-validation/SKILL.md](../../.github/skills/trec-robust04-validation/SKILL.md) |
 | The labelled quality corpus, its baseline numbers and the gate | [../plans/dev/20261212e-issue66-quality-measurement.md](../plans/dev/20261212e-issue66-quality-measurement.md) |
 | The comparison that added the second body-query attempt | [../plans/dev/20261212f-issue67-body-term-limit.md](../plans/dev/20261212f-issue67-body-term-limit.md) |
+| The benchmark-only `spotlight-tfidf-or` query variant and its measurement | [../plans/dev/20261219-spotlight-tfidf-or-benchmark.md](../plans/dev/20261219-spotlight-tfidf-or-benchmark.md) |
 | The published charts | The Hit@1 chart and its result table are in the [README](../../README.md#benchmark); the per-K and latency charts are below. |
 
 The report is the record. This page does not repeat its tables, and no result
@@ -192,7 +197,7 @@ millisecond increments.
 
 `kaseifu-bench --help` is authoritative; the subcommands are `validate`,
 `prepare`, `check-index`, `scatter`, `verify-scatter`, `cleanup`, `run`,
-`compare`, `calibrate` and `perf`. `run --system` selects the six systems above;
+`compare`, `calibrate` and `perf`. `run --system` selects the systems above;
 `--discovery-terms` and `--discovery-rank` pin one Discovery rule or ordering
 (benchmark-only, see [discovery.md](discovery.md)); `--shortlist` scores a frozen
 candidate list; `--jev-candidates`, `--jev-dry-run`, `--jev-preflight`,

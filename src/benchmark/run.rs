@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::gate::IndexReport;
 use super::qrels::{D2dManifest, DatasetInfo, ManifestEntry, Qrels};
 use super::scatter::ScatterManifest;
+use super::spotlight_or::{SpotlightTfIdfIndex, predict_spotlight_tfidf_or};
 use super::systems::{
     Bm25Index, Bm25Params, Corpus, DiscoveryRankOrder, DiscoveryTermSource, DocRef, JevRerank,
     KASEIFU_BODY_CONSTRAINT, KASEIFU_BODY_SANITIZED_CONSTRAINT, KASEIFU_METADATA_ONLY_CONSTRAINT,
@@ -597,6 +598,11 @@ where
     // measurement and never a subtraction of query latency from wall time.
     let build_started = Instant::now();
     let body_index = build_body_index_if_needed(request, &corpus)?;
+    let spotlight_or_index = if request.system == System::SpotlightTfIdfOr {
+        Some(SpotlightTfIdfIndex::build(&corpus, request.bm25_max_docs)?)
+    } else {
+        None
+    };
     let body_index_stats = body_index.as_ref().map(|index| BodyIndexStats {
         system: request.system.as_str().to_string(),
         build_ms: build_started.elapsed().as_millis() as u64,
@@ -611,6 +617,7 @@ where
         request,
         corpus: &corpus,
         body_index: &body_index,
+        spotlight_or_index: spotlight_or_index.as_ref(),
         search: &search,
         jev,
         shortlist,
@@ -675,6 +682,7 @@ struct EvaluationContext<'a, F> {
     request: &'a RunRequest<'a>,
     corpus: &'a Corpus,
     body_index: &'a Option<BodyIndex>,
+    spotlight_or_index: Option<&'a SpotlightTfIdfIndex>,
     search: &'a F,
     jev: Option<&'a JevHooks<'a>>,
     shortlist: Option<&'a ShortlistSource>,
@@ -772,15 +780,7 @@ where
     ensure_inside(context.corpus.root(), &path)?;
     let truth = ground_truth_set(context.request.qrels, entry)?;
     let canonical = tally.canonical_for(context.corpus, entry, context.shortlist);
-    let (prediction, latency_ms) = predict_one(
-        context.request,
-        context.corpus,
-        context.body_index,
-        &path,
-        context.search,
-        canonical.as_deref(),
-        context.jev,
-    )?;
+    let (prediction, latency_ms) = predict_one(context, &path, canonical.as_deref())?;
     if context.request.system == System::Kaseifu {
         tally.record_terms(&prediction);
     }
@@ -879,43 +879,33 @@ fn build_body_index_if_needed(
 /// One prediction, timed. The timer covers the real work of the system for
 /// this input (observation, search, ranking).
 fn predict_one<F>(
-    request: &RunRequest<'_>,
-    corpus: &Corpus,
-    body_index: &Option<BodyIndex>,
+    context: &EvaluationContext<'_, F>,
     path: &Path,
-    search: &F,
     shortlist: Option<&[&DocRef]>,
-    jev: Option<&JevHooks<'_>>,
 ) -> Result<(Prediction, u64)>
 where
     F: Fn(&str, usize) -> Result<Vec<String>>,
 {
+    let request = context.request;
     if request.system == System::Kaseifu {
         let started = Instant::now();
         let prediction = predict_kaseifu_with_source(
             path,
-            corpus,
+            context.corpus,
             request.discovery_terms,
             request.discovery_rank,
-            search,
+            context.search,
             request.candidate_k,
         )?;
         return Ok((prediction, started.elapsed().as_millis() as u64));
     }
-    let source_doc_id = corpus
+    let source_doc_id = context
+        .corpus
         .doc_id_of_path(path)
         .context("input document is not part of the corpus")?
         .to_string();
     let started = Instant::now();
-    let prediction = predict_ranked(
-        request,
-        corpus,
-        body_index,
-        &source_doc_id,
-        search,
-        shortlist,
-        jev,
-    )?;
+    let prediction = predict_ranked(context, &source_doc_id, shortlist)?;
     Ok((prediction, started.elapsed().as_millis() as u64))
 }
 
@@ -923,37 +913,51 @@ where
 /// caller; its arm below is dead by construction and kept explicit so a
 /// future refactor cannot silently route it elsewhere.
 fn predict_ranked<F>(
-    request: &RunRequest<'_>,
-    corpus: &Corpus,
-    body_index: &Option<BodyIndex>,
+    context: &EvaluationContext<'_, F>,
     source_doc_id: &str,
-    search: &F,
     shortlist: Option<&[&DocRef]>,
-    jev: Option<&JevHooks<'_>>,
 ) -> Result<Prediction>
 where
     F: Fn(&str, usize) -> Result<Vec<String>>,
 {
+    let request = context.request;
     match request.system {
         System::Bm25 => Ok(predict_body_index(
-            body_index,
+            context.body_index,
             true,
-            corpus,
+            context.corpus,
             source_doc_id,
             request.candidate_k,
             shortlist,
         )),
         System::TfIdf => Ok(predict_body_index(
-            body_index,
+            context.body_index,
             false,
-            corpus,
+            context.corpus,
             source_doc_id,
             request.candidate_k,
             shortlist,
         )),
-        System::Spotlight => predict_spotlight(corpus, source_doc_id, request.candidate_k, search),
-        System::Random => Ok(predict_random(corpus, source_doc_id, request.seed)),
-        System::Jev => predict_jev(request, corpus, source_doc_id, jev),
+        System::Spotlight => predict_spotlight(
+            context.corpus,
+            source_doc_id,
+            request.candidate_k,
+            context.search,
+        ),
+        System::SpotlightTfIdfOr => {
+            let index = context
+                .spotlight_or_index
+                .context("spotlight-tfidf-or needs a built TF-IDF index")?;
+            predict_spotlight_tfidf_or(
+                context.corpus,
+                index,
+                source_doc_id,
+                request.candidate_k,
+                context.search,
+            )
+        }
+        System::Random => Ok(predict_random(context.corpus, source_doc_id, request.seed)),
+        System::Jev => predict_jev(request, context.corpus, source_doc_id, context.jev),
         System::Kaseifu => Ok(Prediction::default()),
     }
 }

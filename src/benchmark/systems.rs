@@ -27,6 +27,7 @@ pub enum System {
     Bm25,
     TfIdf,
     Spotlight,
+    SpotlightTfIdfOr,
     Random,
     Jev,
 }
@@ -38,10 +39,11 @@ impl System {
             "bm25" => Ok(Self::Bm25),
             "tfidf" => Ok(Self::TfIdf),
             "spotlight" => Ok(Self::Spotlight),
+            "spotlight-tfidf-or" => Ok(Self::SpotlightTfIdfOr),
             "random" => Ok(Self::Random),
             "jev" => Ok(Self::Jev),
             other => anyhow::bail!(
-                "unknown system: {other} (expected kaseifu, bm25, tfidf, spotlight, random or jev)"
+                "unknown system: {other} (expected kaseifu, bm25, tfidf, spotlight, spotlight-tfidf-or, random or jev)"
             ),
         }
     }
@@ -52,6 +54,7 @@ impl System {
             Self::Bm25 => "bm25",
             Self::TfIdf => "tfidf",
             Self::Spotlight => "spotlight",
+            Self::SpotlightTfIdfOr => "spotlight-tfidf-or",
             Self::Random => "random",
             Self::Jev => "jev",
         }
@@ -64,6 +67,7 @@ impl System {
             Self::Bm25 => "bm25-inverted-index",
             Self::TfIdf => "tfidf-cosine",
             Self::Spotlight => "spotlight-mdfind-order",
+            Self::SpotlightTfIdfOr => "spotlight-tfidf-or-mdfind-order",
             Self::Random => "none",
             Self::Jev => "jev-file-choice-rerank",
         }
@@ -73,7 +77,10 @@ impl System {
     /// standalone Spotlight, and the Jev rerank (over a Spotlight top-20
     /// candidate set) query mdfind; the body-only and seeded systems do not.
     pub fn requires_spotlight_gate(&self) -> bool {
-        matches!(self, Self::Kaseifu | Self::Spotlight | Self::Jev)
+        matches!(
+            self,
+            Self::Kaseifu | Self::Spotlight | Self::SpotlightTfIdfOr | Self::Jev
+        )
     }
 
     /// What the system may look at, recorded next to the score so the
@@ -91,6 +98,9 @@ impl System {
             }
             Self::Spotlight => {
                 "input body terms searched with Spotlight; ranking is returned mdfind order (no numeric score); body text read as UTF-8 with invalid bytes replaced"
+            }
+            Self::SpotlightTfIdfOr => {
+                "benchmark-only Spotlight query variant: up to 3 terms selected from the source file path (basename for candidate terms) and raw file body by tf-idf (log(1+tf) * log(1+N/df) over corpus filename+body tokens, ties by source order), searched as OR of kMDItemFSName and kMDItemTextContent substring predicates with modifiers cd; ranking is returned mdfind order (no numeric score); body text read as UTF-8 with invalid bytes replaced"
             }
             Self::Random => "no content; seeded uniform choice over the corpus",
             Self::Jev => JEV_INFORMATION_SOURCE_METADATA,
@@ -1561,13 +1571,22 @@ mod tests {
         assert_eq!(System::parse("BM25").unwrap(), System::Bm25);
         assert_eq!(System::parse("tfidf").unwrap(), System::TfIdf);
         assert_eq!(System::parse("Spotlight").unwrap(), System::Spotlight);
+        assert_eq!(
+            System::parse("spotlight-tfidf-or").unwrap(),
+            System::SpotlightTfIdfOr
+        );
         assert_eq!(System::parse("random").unwrap(), System::Random);
         assert!(System::parse("oracle").is_err());
         assert_eq!(System::Random.as_str(), "random");
         assert_eq!(System::TfIdf.index_name(), "tfidf-cosine");
         assert_eq!(System::Spotlight.index_name(), "spotlight-mdfind-order");
+        assert_eq!(
+            System::SpotlightTfIdfOr.index_name(),
+            "spotlight-tfidf-or-mdfind-order"
+        );
         assert!(System::Kaseifu.requires_spotlight_gate());
         assert!(System::Spotlight.requires_spotlight_gate());
+        assert!(System::SpotlightTfIdfOr.requires_spotlight_gate());
         assert!(!System::Bm25.requires_spotlight_gate());
         assert!(!System::TfIdf.requires_spotlight_gate());
         assert!(!System::Random.requires_spotlight_gate());
