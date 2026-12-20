@@ -96,6 +96,7 @@ fn similar_in(dir: &str, file: &str, similarity: f64) -> SimilarFile {
         filename_similarity: similarity,
         token_similarity: 0.3,
         extension_match: 1.0,
+        content_similarity: 0.0,
         modified_at: None,
     }
 }

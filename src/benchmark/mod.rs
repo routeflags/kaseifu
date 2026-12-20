@@ -66,7 +66,7 @@ pub const CONSTRAINTS: [&str; 5] = [
     "qrels are not an exhaustive ground truth: unjudged documents may be relevant, so a non-hit can be an unjudged relevant document",
     "relatedness derived from shared queries is not direct document-to-document similarity: this measures the ability to pick another document that serves the same information need",
     "date, file name and other metadata can confound the signal; treat results as metadata-free only after a separate check",
-    "kaseifu scores documents from file name and extension only (src/discovery/scoring.rs), so the BM25 comparison uses a different information source and is not a same-information algorithm comparison",
+    "kaseifu scores documents from file name and extension (src/discovery/scoring.rs), plus when the content-rerank gate holds, up to 100 plain-text candidate bodies are read and used for ranking, so the BM25 comparison uses a different information source and is not a same-information algorithm comparison",
     "kaseifu's query terms come from the target document's own body when the body yields terms (plain text or Markdown, UTF-8, at most 1 MiB) and from its file name and metadata otherwise (src/discovery/query_terms.rs), so on a corpus whose names carry no content words and whose bodies yield no term, coverage can be 0 by construction and hit@1 = 0 then means no query terms rather than a missed retrieval",
 ];
 

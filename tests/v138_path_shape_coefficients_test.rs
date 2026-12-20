@@ -35,6 +35,7 @@ fn evidence(directory: &Path, score: f64) -> SimilarFile {
         filename_similarity: score,
         token_similarity: score,
         extension_match: 1.0,
+        content_similarity: 0.0,
         modified_at: None,
     }
 }

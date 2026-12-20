@@ -175,9 +175,31 @@ pub fn body_query_terms(path: &Path) -> Option<Vec<String>> {
 /// metadata is [`query_terms`]'s decision.
 pub fn sanitized_body_terms(text: &str) -> Vec<String> {
     let runs = body_runs(&strip_markup(text));
-    let han_only = is_han_only_body(&runs);
+    let counts = eligible_term_counts(&runs);
+    let limit = if runs.iter().any(|(script, _)| script.is_cjk()) {
+        CJK_BODY_QUERY_TERM_LIMIT
+    } else {
+        BODY_QUERY_TERM_LIMIT
+    };
+    top_terms(counts, limit)
+}
+
+/// All eligible terms in a body with their occurrence counts.
+///
+/// This is the same run split and stopword/script filter as the body query
+/// rule, without the query cap: the content rerank compares whole bodies and
+/// needs term frequencies, not just the query's first twenty terms. It is
+/// crate-visible and never logged; a term can be a word from the user's
+/// document body.
+pub(crate) fn content_term_counts(text: &str) -> BTreeMap<String, u32> {
+    eligible_term_counts(&body_runs(&strip_markup(text)))
+}
+
+/// The run filter both body rules share: every run that yields a term, counted.
+fn eligible_term_counts(runs: &[(RunScript, String)]) -> BTreeMap<String, u32> {
+    let han_only = is_han_only_body(runs);
     let mut counts: BTreeMap<String, u32> = BTreeMap::new();
-    for (script, run) in &runs {
+    for (script, run) in runs {
         if !script.keeps_term()
             || contains_thai(run)
             || is_english_stopword(run)
@@ -189,12 +211,7 @@ pub fn sanitized_body_terms(text: &str) -> Vec<String> {
             *counts.entry(term).or_insert(0) += 1;
         }
     }
-    let limit = if runs.iter().any(|(script, _)| script.is_cjk()) {
-        CJK_BODY_QUERY_TERM_LIMIT
-    } else {
-        BODY_QUERY_TERM_LIMIT
-    };
-    top_terms(counts, limit)
+    counts
 }
 
 /// Whether the runs make this a Han-only body (R5): at least one Han run, and no
@@ -1345,5 +1362,19 @@ mod tests {
         );
         assert_eq!(terms, sanitized_body_terms(long), "deterministic");
         assert!(terms.len() <= BODY_QUERY_TERM_LIMIT);
+    }
+
+    /// The content rerank compares whole bodies, so it keeps every eligible
+    /// term, including those past the 20-term query cap.
+    #[test]
+    fn content_term_counts_keeps_terms_beyond_the_query_cap() {
+        let terms: Vec<String> = (0..25).map(|i| format!("term{i:02}")).collect();
+        let body = terms.join(" ");
+        assert_eq!(sanitized_body_terms(&body).len(), BODY_QUERY_TERM_LIMIT);
+        let counts = content_term_counts(&body);
+        assert_eq!(counts.len(), terms.len());
+        for term in &terms {
+            assert_eq!(counts.get(term), Some(&1), "missing term {term}");
+        }
     }
 }

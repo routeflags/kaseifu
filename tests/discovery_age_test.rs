@@ -32,6 +32,7 @@ fn similar_aged(dir: &str, file: &str, days_ago: Option<i64>) -> SimilarFile {
         filename_similarity: s.filename_similarity,
         token_similarity: s.token_similarity,
         extension_match: s.extension_match,
+        content_similarity: 0.0,
         modified_at: days_ago.map(rfc3339),
     }
 }

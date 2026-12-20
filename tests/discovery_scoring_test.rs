@@ -22,6 +22,7 @@ fn similar(dir: &str, file: &str) -> SimilarFile {
         filename_similarity: s.filename_similarity,
         token_similarity: s.token_similarity,
         extension_match: s.extension_match,
+        content_similarity: 0.0,
         modified_at: None,
     }
 }

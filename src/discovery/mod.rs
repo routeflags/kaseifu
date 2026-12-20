@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 // Internal functions have placeholder mode disabled for now
 mod candidates;
+mod content;
 mod destinations;
 mod query_terms;
 mod scope;

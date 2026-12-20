@@ -162,6 +162,7 @@ fn build_reasons(
     push_filename_reason(files, &mut reasons);
     push_extension_reason(files, &mut reasons);
     push_term_reasons(files, &mut reasons);
+    push_content_reason(files, &mut reasons);
     reasons
 }
 
@@ -198,6 +199,15 @@ fn push_extension_reason(files: &[SimilarFile], reasons: &mut Vec<String>) {
         })
     {
         reasons.push(format!("extension: {ext}"));
+    }
+}
+
+/// Content rerank note: how many files in this directory it rescored.
+fn push_content_reason(files: &[SimilarFile], reasons: &mut Vec<String>) {
+    let rescored = files.iter().filter(|f| f.content_similarity > 0.0).count();
+    if rescored > 0 {
+        let unit = if rescored == 1 { "file" } else { "files" };
+        reasons.push(format!("content rerank applied: {rescored} {unit}"));
     }
 }
 
@@ -255,6 +265,7 @@ mod tests {
                 filename_similarity: 0.9,
                 token_similarity: 0.9,
                 extension_match: 1.0,
+                content_similarity: 0.0,
                 modified_at: None,
             },
             SimilarFile {
@@ -265,6 +276,7 @@ mod tests {
                 filename_similarity: 0.8,
                 token_similarity: 0.8,
                 extension_match: 1.0,
+                content_similarity: 0.0,
                 modified_at: None,
             },
             SimilarFile {
@@ -275,6 +287,7 @@ mod tests {
                 filename_similarity: 0.1,
                 token_similarity: 0.1,
                 extension_match: 0.0,
+                content_similarity: 0.0,
                 modified_at: None,
             },
         ];
@@ -296,6 +309,56 @@ mod tests {
     }
 
     #[test]
+    fn push_content_reason_reports_the_rescored_file_count() {
+        let files = vec![
+            SimilarFile {
+                path: PathBuf::from("/Users/test/file1.txt"),
+                parent_directory: "/Users/test".to_string(),
+                matched_terms: vec![],
+                similarity_score: 1.0,
+                filename_similarity: 0.2,
+                token_similarity: 0.0,
+                extension_match: 1.0,
+                content_similarity: 1.0,
+                modified_at: None,
+            },
+            SimilarFile {
+                path: PathBuf::from("/Users/test/file2.txt"),
+                parent_directory: "/Users/test".to_string(),
+                matched_terms: vec![],
+                similarity_score: 0.99,
+                filename_similarity: 0.2,
+                token_similarity: 0.0,
+                extension_match: 1.0,
+                content_similarity: 0.5,
+                modified_at: None,
+            },
+            SimilarFile {
+                path: PathBuf::from("/Users/test/file3.txt"),
+                parent_directory: "/Users/test".to_string(),
+                matched_terms: vec![],
+                similarity_score: 0.2,
+                filename_similarity: 0.2,
+                token_similarity: 0.0,
+                extension_match: 1.0,
+                content_similarity: 0.0,
+                modified_at: None,
+            },
+        ];
+        let mut reasons = Vec::new();
+        push_content_reason(&files, &mut reasons);
+        assert_eq!(reasons, vec!["content rerank applied: 2 files"]);
+
+        let mut reasons = Vec::new();
+        push_content_reason(&files[..1], &mut reasons);
+        assert_eq!(reasons, vec!["content rerank applied: 1 file"]);
+
+        let mut reasons = Vec::new();
+        push_content_reason(&files[2..], &mut reasons);
+        assert!(reasons.is_empty());
+    }
+
+    #[test]
     fn test_score_ordering() {
         let similar_files = vec![
             // D1: 2 files with 2 matched terms
@@ -307,6 +370,7 @@ mod tests {
                 filename_similarity: 0.9,
                 token_similarity: 0.9,
                 extension_match: 1.0,
+                content_similarity: 0.0,
                 modified_at: None,
             },
             SimilarFile {
@@ -317,6 +381,7 @@ mod tests {
                 filename_similarity: 0.7,
                 token_similarity: 0.7,
                 extension_match: 1.0,
+                content_similarity: 0.0,
                 modified_at: None,
             },
             // D2: 1 file with 0 matched terms
@@ -328,6 +393,7 @@ mod tests {
                 filename_similarity: 0.1,
                 token_similarity: 0.1,
                 extension_match: 0.0,
+                content_similarity: 0.0,
                 modified_at: None,
             },
         ];

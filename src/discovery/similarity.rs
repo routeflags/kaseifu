@@ -216,6 +216,7 @@ where
             filename_similarity: scored.filename_similarity,
             token_similarity: scored.token_similarity,
             extension_match: scored.extension_match,
+            content_similarity: 0.0,
             modified_at: modified_rfc3339(path_obj),
         });
     }
@@ -232,6 +233,12 @@ where
         results.len()
     );
     crate::debug!("Target in Spotlight: {}", target_seen);
+
+    // When the body supplied the query terms and candidate names carry little
+    // signal (the best filename score is below the gate threshold), the
+    // bounded content rerank compares plain-text candidate bodies instead;
+    // descriptive names keep the filename order and read no candidate body.
+    super::content::rerank_if_filenames_uninformative(&mut results, source, target_path);
 
     Ok(SimilarFiles {
         files: results,

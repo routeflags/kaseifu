@@ -14,6 +14,7 @@ NormalizedFileContext
   → query terms            (body first, then file name and metadata)
   → mdfind search          (scoped, 10,000-hit window)
   → per-hit file score     (filename, tokens, extension)
+  → content rerank         (body query, plain text/Markdown, weak names; top 100)
   → aggregate by directory (max + top-3 mean, age bonus, path shape)
   → cap at 50              (after ranking)
   → standard-folder prior  (one extra candidate, score 0.0)
@@ -217,6 +218,61 @@ dropped 2,276 of 3,526 hits.
 
 The file score is the weighted sum, clamped to 0-1.
 
+### Content rerank
+
+Filenames are the first signal because they are cheap and read nothing. When the
+best candidate filename score is below `0.85`, the scan can instead rank the
+head of the candidate list by body text (`src/discovery/content.rs`). This is a
+bounded fallback, not a second query: it changes neither what was searched nor
+which files Spotlight returned.
+
+**Gate.** All of these must hold; otherwise the file order is unchanged and no
+candidate body is read:
+
+- the query terms came from the target body (`QueryTermSource::Body`);
+- the target is plain text or Markdown (`.txt`, `.md`, `.markdown`);
+- the candidate list is non-empty and the best candidate filename
+  `similarity_score` is below `0.85`.
+
+A best filename score of `0.85` or more is strong evidence: it keeps the
+existing order and opens no candidate body. A name-and-metadata query never
+reads a candidate body.
+
+**Candidates considered.** The top 100 candidates by filename score (score
+descending, then path ascending). Candidates outside that head keep their
+filename score; the candidate set stays what Spotlight returned.
+
+**Score.** BM25 over the same body tokenization, stopword and script rules the
+query rule uses (`content_term_counts`: whole bodies, no query cap), with
+`k1 = 1.2` and `b = 0.75`. The target body participates in document frequency
+and average length. Only a candidate whose body was read and yielded terms is
+rescored: its `similarity_score` becomes a value in `0.98..=1.0` ordered by
+content rank (the best content match is `1.0`, spaced linearly by rank), above
+every filename score the gate admits (below `0.85`). A selected candidate whose
+body was not read - a document container, an unreadable file, an empty body -
+or that yielded no term keeps its filename score. When no read candidate shares
+a term with the target, the order is unchanged.
+
+`SimilarFile.content_similarity` (`0..=1`, JSON default `0`) records the
+normalised body similarity for the candidates the rerank rescored: the
+candidate's BM25 score divided by the best candidate's BM25 score, or `0` when
+the rerank did not run or the candidate was not rescored. When at least one
+candidate has a positive value, the directory reason adds
+`content rerank applied: N files` (the number of rescored files in that
+directory). `matched_terms` is unchanged: it still lists filename-term matches
+only.
+
+**Cost.** The gate keeps the common case free: a descriptive filename reads no
+candidate body, and the rerank never opens a document container. When it does
+run, one discovery reads up to **100** plain-text or Markdown candidate bodies
+(each under the same 1 MiB cap) and reads the target body again for the rerank
+(it was already read for the query terms). This is a local read cost only;
+nothing is sent to Jev or written to a log. The 2026-12-20 condition-A benchmark
+diagnostic measured the cost (mean latency 2.04 s to 4.66 s per input for +16
+Hit@1 points): the before/after table is in
+`../plans/dev/20261220-kaseifu-benchmark-content-rerank.md` and the summary in
+[benchmark.md](benchmark.md).
+
 ### One directory
 
 `0.85 × best file score + 0.15 × mean of the top three`, clamped to 0-1, plus
@@ -278,11 +334,13 @@ a `destination already exists`.
 | Body query terms | 20, or 3 when the body contains a Han or Katakana run |
 | Second attempt (issue #67) | One per input at most: a body query with more than 3 terms that returned no file is asked once more with its first 3 terms |
 | Body text read | 1 MiB, plain text and Markdown only |
+| Candidate bodies read by the content rerank | At most 100 per discovery, plain text and Markdown (`.txt`, `.md`, `.markdown`) only; document containers are not opened by the rerank; same 1 MiB cap |
 | Search scope | `--roots`, else the configured roots, else the home directory |
 
-The body is read **on the local machine only**. It is not sent to Jev, not
-written to a log, and not printed: `KASEIFU_DEBUG=1` prints the source, the term
-count, the hit count and the candidate counts. The standard-folder prior is the
+The target body and any candidate bodies read by the content rerank are read
+**on the local machine only**. Neither is sent to Jev, written to a log, or
+printed: `KASEIFU_DEBUG=1` prints the source, the term count, the hit count and
+the candidate counts. The standard-folder prior is the
 one candidate with score 0.0, no evidence rows and `origin: prior`; it exists so
 an unindexed file is still negotiable, and it only points at a folder the OS
 defines for that type.
@@ -296,7 +354,7 @@ retries, because name-and-metadata terms are not a body query.
 
 | Name | Where it exists | What it is |
 |---|---|---|
-| product default (no flag) | **implemented** | Body terms first, file name and metadata as the fallback. Measured on the TREC pilot: see [benchmark.md](benchmark.md). |
+| product default (no flag) | **implemented** | Body terms first, file name and metadata as the fallback; content rerank when its gate holds. Measured on the TREC pilot: see [benchmark.md](benchmark.md). |
 | `body` | **benchmark-only** | The unsanitized body rule (issue #47 V1): the target's `<TEXT>` body, no markup rule, no fallback. |
 | `body-sanitized` | **benchmark-only** | The #51 rule exactly as described above, applied to the `<TEXT>` section only, no fallback. |
 | `metadata` | **benchmark-only** | File name and metadata terms only: the product default before 2026-12-02. |

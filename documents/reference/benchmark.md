@@ -47,17 +47,27 @@ The frozen input set is a 100-input D2D manifest, seed 42, candidate depth
 | `tfidf` | In-memory cosine similarity over every corpus body | corpus bodies |
 | `spotlight` | Body-term query against the Spotlight index, `mdfind` order (10,000-hit window) | its own full-text index |
 | `spotlight-tfidf-or` | Benchmark-only query variant: up to 3 terms selected from the target file path (basename for candidates) and raw body by TF-IDF, searched as OR over `kMDItemFSName` and `kMDItemTextContent` substring predicates (`cd`), `mdfind` order (10,000-hit window) | the target file path and raw body, plus corpus-wide term document frequencies |
-| `kaseifu` | Product Discovery terms and product document score, corpus-scoped; an input that returns no file is asked once more with three terms (issue #67) | the target's body (`<TEXT>` or the whole file), else name and metadata |
+| `kaseifu` | Product Discovery terms and product document score, corpus-scoped; an input that returns no file is asked once more with three terms (issue #67); the top 100 candidates are reranked by plain-text body when the content-rerank gate holds | the target's body (`<TEXT>` or the whole file), else name and metadata; for plain-text targets with weak candidate names, up to 100 plain-text candidate bodies |
 | `jev` | File-choice rerank over the Spotlight top-20 (at most 20 offered) | the target `<TEXT>` body plus candidate names |
 
 `spotlight-tfidf-or` is an experiment, not a product path: the product query
 shape (`src/discovery/similarity.rs`) is unchanged.
 
+The `kaseifu` system also applies the product content rerank
+(`src/discovery/content.rs`, added 2026-12-20): when the query came from the
+target body, the target is plain text or Markdown, and no candidate filename
+score reaches 0.85, the top 100 candidates are ordered by BM25 over their
+plain-text bodies. On the condition-A host diagnostic this raised Hit@1 from
+0.25 to 0.41 with Recall@100 unchanged at 0.66; the before/after table,
+conditions and limits are in
+[../plans/dev/20261220-kaseifu-benchmark-content-rerank.md](../plans/dev/20261220-kaseifu-benchmark-content-rerank.md).
+
 These are end-to-end pipeline results, not retrieval quality under equal
 information: BM25 and TF-IDF read every body, Jev ranks a list someone else
-produced, and Discovery sees whatever the product rule gives it. The
-same-candidate comparison (`--shortlist`) is the controlled one: it freezes the
-Spotlight top-20 and ranks only that list with BM25 or TF-IDF.
+produced, and Discovery sees the target body and, under the rerank gate, up to
+100 plain-text candidate bodies. The same-candidate comparison (`--shortlist`)
+is the controlled one: it freezes the Spotlight top-20 and ranks only that list
+with BM25 or TF-IDF.
 
 ## The four conditions
 
@@ -116,7 +126,7 @@ Summary of the aggregate results; the tables are in the report (see below).
 | Body terms are what produce a first hit. | Against the name-and-metadata rule the unsanitized body rule gained a top-1 hit on 15 inputs and lost none, lifting coverage from 0.24 to 0.73. |
 | The #51 rule trades coverage for precision. | Its covered inputs are a strict subset of the unsanitized rule's (0.27 against 0.73 in every condition). Hit@1 stays close (0.14 against 0.15 on A) because the arms hit different inputs. |
 | Layout barely moves body-term results. | Hit@1 varies by 0.02-0.03 across A-D and coverage is identical. That variation is not separated from index and run noise, so no layout effect is claimed. |
-| The product default is not a re-measurement of either arm. | It reads the whole file as strict UTF-8, not only the `<TEXT>` section, so its queries carry document-number-like tokens: 20 terms on every input, coverage 0.25, Hit@1 0.14/0.12/0.13/0.13 on A-D. The name-and-metadata fallback never fired on this corpus. |
+| The product default is not a re-measurement of either arm. | It reads the whole file as strict UTF-8, not only the `<TEXT>` section, so its queries carry document-number-like tokens: 20 terms on every input, coverage 0.25, Hit@1 0.14/0.12/0.13/0.13 on A-D. The name-and-metadata fallback never fired on this corpus. These numbers predate the 2026-12-20 content rerank, which raised the product default's condition-A host diagnostic to Hit@1 0.41 and coverage 0.96. |
 | Name and metadata alone cannot carry an opaque-name corpus. | Coverage fell from 0.24 under `DOCNO` names to 0.00 under opaque names, with Hit@1 0.00 in every condition. |
 | A 50-input subset overstated both body rules. | 0.20 and 0.22 on the fixed first-50 subset against 0.15 and 0.14 on all 100 inputs. The subset stays a calibration subset, not a headline. |
 | The Spotlight candidate list is the ceiling for a reranker. | On the same top-20, BM25 reaches 0.23/0.21/0.23/0.24, TF-IDF 0.17/0.17/0.18/0.19, and no reranker reaches the 0.40/0.39 ceiling of the whole list. |
@@ -132,6 +142,7 @@ Summary of the aggregate results; the tables are in the report (see below).
 | The labelled quality corpus, its baseline numbers and the gate | [../plans/dev/20261212e-issue66-quality-measurement.md](../plans/dev/20261212e-issue66-quality-measurement.md) |
 | The comparison that added the second body-query attempt | [../plans/dev/20261212f-issue67-body-term-limit.md](../plans/dev/20261212f-issue67-body-term-limit.md) |
 | The benchmark-only `spotlight-tfidf-or` query variant and its measurement | [../plans/dev/20261219-spotlight-tfidf-or-benchmark.md](../plans/dev/20261219-spotlight-tfidf-or-benchmark.md) |
+| The content-aware Discovery rerank and its before/after measurement | [../plans/dev/20261220-kaseifu-benchmark-content-rerank.md](../plans/dev/20261220-kaseifu-benchmark-content-rerank.md) |
 | The published charts | The Hit@1 chart and its result table are in the [README](../../README.md#benchmark); the per-K and latency charts are below. |
 
 The report is the record. This page does not repeat its tables, and no result
@@ -163,7 +174,7 @@ millisecond increments.
 
 | Constraint | Rule |
 |---|---|
-| Venue | Official runs happen **only** in the Tart guest `spotlight-test`. Host numbers are historical diagnostics and never fill a result cell. |
+| Venue | Official runs happen **only** in the Tart guest `spotlight-test`. Host numbers are historical diagnostics; the README's Kaseifu Discovery bar is one such diagnostic (2026-12-20) and is labelled as mixed with the earlier guest bars, not as a guest result. |
 | Index evidence | A sampled `check-index` gate is a readiness probe, not a completeness proof. The scoped `mdfind` counts and `verify-scatter` are the evidence. |
 | Jev data terms | Live requests require the dataset and Jev terms to permit the specific fields, an owner authorization in the same session, a reviewed preflight, payload-byte equality and credentials from the environment only (`KASEIFU_KEY_SOURCE=env`; never the Keychain). |
 | What may leave the guest | Aggregate figures only: counts, scores, timings, byte sizes, hashes. No document ids, corpus file names, body text, qrels rows, candidate lists, payloads, credentials or host-specific absolute paths. |
@@ -172,11 +183,12 @@ millisecond increments.
 
 ## Known limits of the current results
 
-- Condition A's Spotlight index is **incomplete**: 6,426 of 528,155 path entries
-  are orphaned by an earlier staging step, so its scoped count is 521,729. Its
-  candidate sets are a lower bound. The owner decided to leave it as measured
-  rather than rebuild it; B, C and D are complete. Prefer B, C or D when a
-  complete-index condition is required.
+- Condition A's Spotlight index is **incomplete in the guest pilot**: 6,426 of
+  528,155 path entries are orphaned by an earlier staging step, so its scoped
+  count is 521,729. Its candidate sets are a lower bound. The owner decided to
+  leave it as measured rather than rebuild it; B, C and D are complete. Prefer B,
+  C or D when a complete-index condition is required. The 2026-12-20 host
+  diagnostic used a complete condition-A index.
 - One corpus size (528,155 documents) on a 4-vCPU guest. Latency is not a scaling
   curve, and the absolute values are environment-specific.
 - The path-shape coefficients were calibrated on a synthetic fixture only; the
@@ -187,6 +199,14 @@ millisecond increments.
   asks a second question on inputs that returned nothing, which costs one
   `mdfind` call (100-190 ms on the labelled corpus). Every recorded TREC round
   predates that change.
+- The content rerank (2026-12-20) costs up to 100 extra plain-text candidate
+  reads per discovery; the condition-A host diagnostic measured mean latency
+  rising from 2.04 s to 4.66 s. Its latency is not comparable with the earlier
+  rounds either.
+- The README's Kaseifu Discovery bar (0.41) is that 2026-12-20 host diagnostic
+  on a complete condition-A index; the other README bars are the earlier guest
+  pilot on condition A's incomplete index. The environments differ, so the
+  chart is not one controlled comparison.
 - The labelled corpus is 24 synthetic documents with one unrelated document per
   topic. It catches a rule regression; it does not estimate an error rate on real
   files, and its numbers are not comparable with the TREC tables.

@@ -88,7 +88,7 @@ impl System {
     pub fn information_source(&self) -> &'static str {
         match self {
             Self::Kaseifu => {
-                "kaseifu Discovery: Spotlight query from the target document's own body when the body yields terms (plain text or Markdown, UTF-8, at most 1 MiB), else from file name and metadata terms; document score from file name and extension"
+                "kaseifu Discovery: Spotlight query from the target document's own body when the body yields terms (plain text or Markdown, UTF-8, at most 1 MiB), else from file name and metadata terms; document score from file name and extension, plus when the content-rerank gate holds, up to 100 plain-text candidate bodies are read and used for ranking"
             }
             Self::Bm25 => {
                 "document body text of every corpus document (inverted index, BM25); body text read as UTF-8 with invalid bytes replaced"
@@ -309,21 +309,21 @@ impl DiscoveryTermSource {
 /// Information source recorded for the unsanitized body-term variant. The
 /// search and the document ranking stay the product machinery; only the query
 /// terms change, so a hit is not a body-only ranking result.
-pub const KASEIFU_BODY_INFORMATION_SOURCE: &str = "kaseifu Discovery with unsanitized document body terms only (ASCII alphanumeric tokens, lowercased, no markup or stopword handling, top 20 by frequency with alphabetical ties; no fallback to file name or metadata terms): the terms are searched with the product Discovery search; body text read as UTF-8 with invalid bytes replaced; document score from file name and extension";
+pub const KASEIFU_BODY_INFORMATION_SOURCE: &str = "kaseifu Discovery with unsanitized document body terms only (ASCII alphanumeric tokens, lowercased, no markup or stopword handling, top 20 by frequency with alphabetical ties; no fallback to file name or metadata terms): the terms are searched with the product Discovery search; body text read as UTF-8 with invalid bytes replaced; document score from file name and extension, plus when the content-rerank gate holds, up to 100 plain-text candidate bodies are read and used for ranking";
 
 /// Replacement for the last fixed constraint when the unsanitized body variant
 /// runs: the generic line describes the product term path, which is false here.
-pub const KASEIFU_BODY_CONSTRAINT: &str = "this run sources kaseifu Discovery query terms from the document body only, while its document score still uses file name and extension; a hit is therefore not a body-only ranking result";
+pub const KASEIFU_BODY_CONSTRAINT: &str = "this run sources kaseifu Discovery query terms from the document body only, while its document score still uses file name and extension (and, when the content-rerank gate holds, up to 100 plain-text candidate bodies are read and used for ranking); a hit is therefore not a body-only ranking result";
 
 /// Information source recorded for the sanitized body variant (issue #51). Same
 /// search, same document score; the term rule is the product standard, but this
 /// variant runs it alone, without the product's file name and metadata fallback.
-pub const KASEIFU_BODY_SANITIZED_INFORMATION_SOURCE: &str = "kaseifu Discovery with the #51 sanitized document body terms only (markup and entities removed, NFKC + lowercase, runs cut at script boundaries with Hiragana-only runs dropped, English stopwords dropped before the cap, at most 3 terms when the body yields a Han or Katakana run and 20 otherwise, by frequency with ties by term order; no fallback to file name or metadata terms) searched with the product Discovery search; body text read as UTF-8 with invalid bytes replaced; document score from file name and extension";
+pub const KASEIFU_BODY_SANITIZED_INFORMATION_SOURCE: &str = "kaseifu Discovery with the #51 sanitized document body terms only (markup and entities removed, NFKC + lowercase, runs cut at script boundaries with Hiragana-only runs dropped, English stopwords dropped before the cap, at most 3 terms when the body yields a Han or Katakana run and 20 otherwise, by frequency with ties by term order; no fallback to file name or metadata terms) searched with the product Discovery search; body text read as UTF-8 with invalid bytes replaced; document score from file name and extension, plus when the content-rerank gate holds, up to 100 plain-text candidate bodies are read and used for ranking";
 
 /// Constraint line for the sanitized body variant: the generic line describes
 /// the product term path, which is false here for the same reason as
 /// [`KASEIFU_BODY_CONSTRAINT`].
-pub const KASEIFU_BODY_SANITIZED_CONSTRAINT: &str = "this run sources kaseifu Discovery query terms from the sanitized document body only (markup removed, Hiragana-only runs and English stopwords dropped, at most 3 terms when the body has Han or Katakana), while its document score still uses file name and extension; a hit is therefore not a body-only ranking result";
+pub const KASEIFU_BODY_SANITIZED_CONSTRAINT: &str = "this run sources kaseifu Discovery query terms from the sanitized document body only (markup removed, Hiragana-only runs and English stopwords dropped, at most 3 terms when the body has Han or Katakana), while its document score still uses file name and extension (and, when the content-rerank gate holds, up to 100 plain-text candidate bodies are read and used for ranking); a hit is therefore not a body-only ranking result";
 
 /// Information source recorded for the metadata-only variant.
 ///
@@ -1561,6 +1561,7 @@ mod tests {
             filename_similarity: score,
             token_similarity: score,
             extension_match: 1.0,
+            content_similarity: 0.0,
             modified_at: modified.map(str::to_string),
         }
     }

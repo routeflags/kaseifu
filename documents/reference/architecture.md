@@ -66,7 +66,7 @@ runs it, with the stage that owns each step.
 | Repository policy (first) | For `organize` only: the nearest `.kaseifu.toml` at or above the file's directory is evaluated **before** the API key and before any search. A matching rule decides the file on its own. | `src/repo_policy/`, `src/operations/plan.rs` |
 | Context Builder | `std::fs` metadata, `read_dir`, xattr, Spotlight metadata (`mdls`) into a `FileContext`. | `src/context/` |
 | Normalize | Noise filtered (binary xattr ignored, only known attributes kept), metadata turned into `M:`/`K:`/`F:`/`X:`/`FB:` signals, image capture metadata assembled (Spotlight first, EXIF as the fallback for images). | `src/normalize/`, `src/context/image_metadata.rs` |
-| Candidate Discovery | Query terms (body, else name and metadata), scoped `mdfind`, per-hit scoring, aggregation by parent directory, path-shape adjustment, cap at 50, standard-folder prior. | `src/discovery/` |
+| Candidate Discovery | Query terms (body, else name and metadata), scoped `mdfind`, per-hit scoring, content rerank of plain-text candidate bodies when names are weak, aggregation by parent directory, path-shape adjustment, cap at 50, standard-folder prior. | `src/discovery/` |
 | Jev | One choice question over the validated candidate IDs. The adapter builds the request, applies the image privacy switches and validates the answer's shape. | `src/classifier/jev.rs`, `src/classifier/pipeline.rs` |
 | Policy / rules | The local verdict: AUTO MOVE, REVIEW or LEAVE from the confidence and margin thresholds, in Rust. A repository rule short-circuits this stage. | `src/policy/decision.rs`, `src/operations/plan.rs` |
 | Journaled move | The plan is validated again (destination exists, not guarded, no collision), a `pending` journal row is written, the rename happens, the row is marked success or failure. | `src/operations/mover.rs` |
@@ -82,7 +82,7 @@ Steps that run without the classifier: `move` (no discovery, no Jev),
 |---|---|
 | `src/context` | Phase 1 observation: `FileContext` from the filesystem, directory entries, xattr, Spotlight attributes, image and video capture metadata, and the path-shape rules a rename target shares. |
 | `src/normalize` | Phase 2: drops noise, keeps known xattr keys only, derives semantic signals, records provenance, assembles image metadata. |
-| `src/discovery` | Phase 3: search scope, query terms, `mdfind` query construction, hit scoring, directory aggregation, path-shape coefficients, destination eligibility, the similar-file scan and `target_indexed`. |
+| `src/discovery` | Phase 3: search scope, query terms, `mdfind` query construction, hit scoring, the body-based content rerank (`content.rs`), directory aggregation, path-shape coefficients, destination eligibility, the similar-file scan and `target_indexed`. |
 | `src/classifier` | Phase 4: the Jev HTTP adapter and its request/response shape, the pipeline that assembles a decision context, the `--keywords` decorator, and the local rule helpers. |
 | `src/policy` | The AUTO MOVE / REVIEW / LEAVE decision and its thresholds. |
 | `src/operations` | Phase 5: plan building, the single mover, `organize`, manual `select`, `relocate` (batched `move` and `cluster` moves, cross-volume copy), the other-working-copy check, and undo. |
@@ -141,6 +141,7 @@ rename video; that is a different command with its own perception path.
 | Consumer | What it reads from the file itself |
 |---|---|
 | Discovery query terms | `.txt`, `.md`, `.markdown` as UTF-8 up to 1 MiB; everything else is not opened |
+| Discovery content rerank | the same three extensions for up to 100 candidate bodies, same limit; document containers are not opened |
 | Repository policy `match_text_contains` | the same three extensions, same limit |
 | Image capture metadata | Spotlight attributes first, then EXIF inside the file for `.jpg`, `.jpeg`, `.tif`, `.tiff`, `.heic`, `.heif`, `.hif`, and PNG dimensions for `.png` |
 | `label` | documents `.txt .md .pdf .html`; images `.jpg .jpeg .png .heic .heif .tif .tiff .webp`; video `.mp4 .mov .m4v .3gp .3g2`; folders (bounded child read) |

@@ -103,11 +103,12 @@ Spotlight indexing is asynchronous, so a file that was just created, copied or
 moved may not appear in `mdfind` yet: about 4 s measured on an idle machine.
 Discovery builds its query from the file's own body when the body yields words
 (`.txt` and `.md`, UTF-8, up to 1 MiB) and from the file name and metadata
-otherwise. The rule, the scoring and the scope are in
-[Discovery](documents/reference/discovery.md); the modules and data flow are in
-[Architecture](documents/reference/architecture.md).
+otherwise. When candidate names carry little signal, a bounded rerank compares
+up to 100 plain-text candidate bodies to order them. The rule, the scoring and
+the scope are in [Discovery](documents/reference/discovery.md); the modules and
+data flow are in [Architecture](documents/reference/architecture.md).
 
-Today's supported target is image files: `.jpg`, `.jpeg`, `.png`, `.heic`, `.heif`, `.hif`, `.tif`, `.tiff` and `.webp`. Each of them is observed like any other file, and images additionally get capture time, camera and (when allowed) location handling. Everything else is classified by name and Spotlight metadata only. The one exception is the candidate search: a plain-text or Markdown target also searches the words of its own body, which is a query rule and changes no classification input.
+Today's supported target is image files: `.jpg`, `.jpeg`, `.png`, `.heic`, `.heif`, `.hif`, `.tif`, `.tiff` and `.webp`. Each of them is observed like any other file, and images additionally get capture time, camera and (when allowed) location handling. Everything else is classified by name and Spotlight metadata only. The one exception is the candidate search: a plain-text or Markdown target also searches the words of its own body, and when candidate names carry little signal it reads up to 100 plain-text candidate bodies to rerank them; both are candidate-search steps and change no classification input.
 
 Video files (MP4, MOV, and other video containers) are not classified yet:
 their capture time and GPS are neither read nor sent to Jev. The `label` command
@@ -176,28 +177,43 @@ first? The judgements are NIST's public set, so kaseifu cannot tune the ground
 truth, and a scoring change cannot move it.
 
 The comparison below is condition A (one flat directory, `DOCNO` file names) of
-the frozen 100-input pilot: seed 42, candidate depth `K = 100`, macOS guest VM.
-It compares Kaseifu Discovery with BM25, TF-IDF, Spotlight and a seeded random
-baseline.
+the frozen 100-input pilot: seed 42, candidate depth `K = 100`.
 
-![Hit@1 chart for the TREC Robust04-derived D2D pilot: BM25 44%, TF-IDF 40%, Spotlight 16%, Kaseifu Discovery using body terms 14%, and Random 0%.](assets/trec-pilot-hit1-overview.svg)
+**The environments differ.** The BM25, TF-IDF, Spotlight and Random bars come
+from the earlier macOS guest VM pilot; the Kaseifu Discovery bar is the
+2026-12-20 host diagnostic on a complete condition-A index, measured with the
+content-aware rerank in place. The guest pilot's condition-A Spotlight index was
+incomplete, which affects Spotlight and Kaseifu Discovery but not BM25, TF-IDF
+or Random. They are shown together for orientation, not as a single controlled
+comparison.
+
+![Hit@1 chart for the TREC Robust04-derived D2D pilot: BM25 44%, TF-IDF 40%, Spotlight 16%, Kaseifu Discovery 41%, and Random 0%. The BM25, TF-IDF, Spotlight and Random bars come from the earlier macOS guest VM pilot; the Kaseifu Discovery bar is the 2026-12-20 host diagnostic on a complete condition-A index. The guest pilot's condition-A Spotlight index was incomplete, which affects Spotlight and Kaseifu Discovery but not BM25, TF-IDF or Random; the environments differ and this is not one controlled comparison.](assets/trec-pilot-hit1-overview.svg)
 
 | Method | Hit@1 | Information source |
 |---|---:|---|
 | BM25 | 0.44 | Input and corpus body text |
 | TF-IDF | 0.40 | Input and corpus body text (cosine similarity) |
 | Spotlight | 0.16 | Body terms against the Spotlight index |
-| Kaseifu Discovery | 0.14 | Target `<TEXT>` body terms under the #51 rule, over Spotlight candidates |
+| Kaseifu Discovery | 0.41 | Target body terms (product rule) plus a bounded BM25 rerank over plain-text candidate bodies when candidate names are weak, over Spotlight candidates |
 | Random | 0.00 | One seeded draw; no text |
 
 - **Read the information source column, not just the order.** BM25 and TF-IDF
   read every corpus body, Spotlight queries its own full-text index, and Discovery
-  uses terms from the target body. These are end-to-end pipeline results, not
-  retrieval quality under equal information.
+  uses terms from the target body plus, when candidate names are weak, up to 100
+  plain-text candidate bodies. These are end-to-end pipeline results, not
+  retrieval quality under equal information. The environments also differ: the
+  Kaseifu Discovery bar is a host diagnostic and the other bars are the earlier
+  guest pilot, whose condition-A Spotlight index was incomplete. That index
+  affects Spotlight and Kaseifu Discovery only; BM25, TF-IDF and Random do not
+  use Spotlight.
 - **The product default** (body terms with a file-name fallback, no flag) found
-  a known positive first on 14 of 100 condition-A inputs, with candidates for 25
-  and none for 75; B, C and D measure 0.12, 0.13 and 0.13 with the same
-  coverage.
+  a known positive first on 41 of 100 condition-A inputs in the 2026-12-20 host
+  diagnostic, with candidates for 96 and none for 4. The earlier guest pilot
+  measured 14 of 100 with candidates for 25; B, C and D were not rerun with the
+  content rerank, so no numbers for them are claimed here. The before/after
+  diagnostic (Hit@1 0.25 to 0.41, Recall@100 unchanged at 0.66, mean latency
+  2.04 s to 4.66 s) is in the
+  [rerank plan](documents/plans/dev/20261220-kaseifu-benchmark-content-rerank.md).
 - **This measures Discovery, not destination accuracy.** It is a 100-input
   pilot, not full-population performance, and unjudged documents are not
   counted as negative.
@@ -208,8 +224,10 @@ baseline.
   [Discovery](documents/reference/discovery.md). The labelled corpus below does
   cover Japanese, Han-only, Thai, Russian and Arabic, but 24 documents detect a
   regression rather than estimate coverage.
-- **Condition A's Spotlight index is incomplete** (6,426 orphaned path entries),
-  so its candidate sets are a lower bound; B, C and D are complete.
+- **Condition A's Spotlight index is incomplete in the guest pilot** (6,426
+  orphaned path entries), so those guest Spotlight and Kaseifu Discovery
+  candidate sets are a lower bound; B, C and D are complete. The 2026-12-20
+  host diagnostic used a complete condition-A index.
 
 The other three conditions, the Candidate Hit@K and latency charts, the
 same-candidate comparison that freezes the Spotlight top-20, and the full
