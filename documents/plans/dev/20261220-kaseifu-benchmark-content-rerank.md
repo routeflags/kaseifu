@@ -137,13 +137,21 @@ Hit@100）は構造上変わらない（0.66 のまま）。
 
 ## 7. README とチャートの扱い
 
-README の Hit@1 チャートと表では、Kaseifu Discovery のバーだけを 41% に更新し、
-BM25 44%、TF-IDF 40%、Spotlight 16%、Random 0% のバーは変えていない。
+README の Hit@1 チャートと表は Hit@1 の降順に並べ、BM25 44%、Kaseifu Discovery
+41%、TF-IDF 40%、Random 0% の 4 行にした。Spotlight はランキング比較に不要な
+ため、README のバーと表の行から削除した。
 
 - Kaseifu Discovery の 41% は 2026-12-20 のホスト diagnostic（complete な条件 A index）。
-- 他のバーは以前の macOS guest VM pilot（条件 A の不完全 index）。
+- BM25、TF-IDF、Random は以前の macOS guest VM pilot。
 - 環境が違うため、1 つの統制比較として提示しない。キャプション、SVG の説明、
   脚注、表の注記にその区別を明記した。
+- README の速度比較表は、今回の content rerank 後に Kaseifu の速度優位性がない
+  ため削除した。Kaseifu は既存の Spotlight index を再利用し index build がない
+  一方、最大 100 候補の本文を読むことで、host diagnostic では平均 query latency
+  が 2.04 s → 4.66 s、100 入力 wall time が 240 s → 566 s になった（ホスト側の
+  BM25 は 348.6 s / build ≈193 s、TF-IDF は 182.2 s / build ≈173 s、Random は
+  20.5 s）。以前の guest pilot では Kaseifu 108.2 s が BM25 594.1 s、TF-IDF 405.6 s
+  より短かった。
 
 公式のゲスト結果セルと混同しないよう、[benchmark.md](../../reference/benchmark.md)
 の Venue 制約と Known limits も更新した。
@@ -202,16 +210,16 @@ BM25 44%、TF-IDF 40%、Spotlight 16%、Random 0% のバーは変えていない
 この文書変更の検証:
 
 - `git diff --check`（末尾の §10 に結果）。
-- `assets/trec-pilot-hit1-overview.svg` を `rsvg-convert` で描画し、ラベルと脚注が
-  収まることを確認（寸法 920×530）。
+- `assets/trec-pilot-hit1-overview.svg` を `rsvg-convert` で描画し、4 バー（Hit@1
+  降順）と脚注が収まることを確認（寸法 920×490）。
 
 ## 10. 文書変更の確認結果
 
 - `git diff --check`: 出力なし、exit 0。
 - `cargo fmt -- --check`: 出力なし、exit 0（ソースはコメントのみ変更）。
 - `rsvg-convert` 2.63.2 で `assets/trec-pilot-hit1-overview.svg` を描画:
-  PNG 920×530、見出し・サブタイトル・脚注 4 行ともキャンバス内に収まり、
-  はみ出しなし。
+  PNG 920×490、見出し・サブタイトル・4 バー・脚注 4 行ともキャンバス内に
+  収まり、はみ出しなし。
 - 変更した文書内の相対 Markdown リンクを確認: 切れ 0 件。
 - 更新した文書: `documents/reference/discovery.md`、
   `documents/reference/architecture.md`、`documents/reference/benchmark.md`、

@@ -179,33 +179,27 @@ truth, and a scoring change cannot move it.
 The comparison below is condition A (one flat directory, `DOCNO` file names) of
 the frozen 100-input pilot: seed 42, candidate depth `K = 100`.
 
-**The environments differ.** The BM25, TF-IDF, Spotlight and Random bars come
-from the earlier macOS guest VM pilot; the Kaseifu Discovery bar is the
-2026-12-20 host diagnostic on a complete condition-A index, measured with the
-content-aware rerank in place. The guest pilot's condition-A Spotlight index was
-incomplete, which affects Spotlight and Kaseifu Discovery but not BM25, TF-IDF
-or Random. They are shown together for orientation, not as a single controlled
-comparison.
+**The environments differ.** The BM25, TF-IDF and Random bars come from the
+earlier macOS guest VM pilot; the Kaseifu Discovery bar is the 2026-12-20 host
+diagnostic on a complete condition-A index, measured with the content-aware
+rerank in place. They are shown together for orientation, not as a single
+controlled comparison.
 
-![Hit@1 chart for the TREC Robust04-derived D2D pilot: BM25 44%, TF-IDF 40%, Spotlight 16%, Kaseifu Discovery 41%, and Random 0%. The BM25, TF-IDF, Spotlight and Random bars come from the earlier macOS guest VM pilot; the Kaseifu Discovery bar is the 2026-12-20 host diagnostic on a complete condition-A index. The guest pilot's condition-A Spotlight index was incomplete, which affects Spotlight and Kaseifu Discovery but not BM25, TF-IDF or Random; the environments differ and this is not one controlled comparison.](assets/trec-pilot-hit1-overview.svg)
+![Hit@1 chart for the TREC Robust04-derived D2D pilot: BM25 44%, Kaseifu Discovery 41%, TF-IDF 40%, and Random 0%. BM25, TF-IDF and Random come from the earlier macOS guest VM pilot; the Kaseifu Discovery bar is the 2026-12-20 host diagnostic on a complete condition-A index, measured with the content-aware rerank. The environments differ and this is not one controlled comparison.](assets/trec-pilot-hit1-overview.svg)
 
 | Method | Hit@1 | Information source |
 |---|---:|---|
 | BM25 | 0.44 | Input and corpus body text |
-| TF-IDF | 0.40 | Input and corpus body text (cosine similarity) |
-| Spotlight | 0.16 | Body terms against the Spotlight index |
 | Kaseifu Discovery | 0.41 | Target body terms (product rule) plus a bounded BM25 rerank over plain-text candidate bodies when candidate names are weak, over Spotlight candidates |
+| TF-IDF | 0.40 | Input and corpus body text (cosine similarity) |
 | Random | 0.00 | One seeded draw; no text |
 
 - **Read the information source column, not just the order.** BM25 and TF-IDF
-  read every corpus body, Spotlight queries its own full-text index, and Discovery
-  uses terms from the target body plus, when candidate names are weak, up to 100
-  plain-text candidate bodies. These are end-to-end pipeline results, not
-  retrieval quality under equal information. The environments also differ: the
-  Kaseifu Discovery bar is a host diagnostic and the other bars are the earlier
-  guest pilot, whose condition-A Spotlight index was incomplete. That index
-  affects Spotlight and Kaseifu Discovery only; BM25, TF-IDF and Random do not
-  use Spotlight.
+  read every corpus body, while Discovery uses terms from the target body plus,
+  when candidate names are weak, up to 100 plain-text candidate bodies. These
+  are end-to-end pipeline results, not retrieval quality under equal
+  information. The environments also differ: the Kaseifu Discovery bar is a host
+  diagnostic and the other bars are the earlier guest pilot.
 - **The product default** (body terms with a file-name fallback, no flag) found
   a known positive first on 41 of 100 condition-A inputs in the 2026-12-20 host
   diagnostic, with candidates for 96 and none for 4. The earlier guest pilot
@@ -224,10 +218,6 @@ comparison.
   [Discovery](documents/reference/discovery.md). The labelled corpus below does
   cover Japanese, Han-only, Thai, Russian and Arabic, but 24 documents detect a
   regression rather than estimate coverage.
-- **Condition A's Spotlight index is incomplete in the guest pilot** (6,426
-  orphaned path entries), so those guest Spotlight and Kaseifu Discovery
-  candidate sets are a lower bound; B, C and D are complete. The 2026-12-20
-  host diagnostic used a complete condition-A index.
 
 The other three conditions, the Candidate Hit@K and latency charts, the
 same-candidate comparison that freezes the Spotlight top-20, and the full
