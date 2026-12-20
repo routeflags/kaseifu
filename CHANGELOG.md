@@ -5,9 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.18.0] - 2026-12-20
 
 ### Added
+
+- **Discovery reranks weak-name candidates by body similarity.** When the
+  target's own body supplied the query terms and the best candidate filename
+  score is below 0.85, Discovery reads up to 100 plain-text or Markdown
+  candidate bodies and reranks them with BM25 over the existing body-term
+  tokenization; unread or refused candidates keep their filename score.
+  `SimilarFile` gains `content_similarity` (0..=1, old JSON defaults to 0), and
+  directory reasons report how many files were rescored. On the fixed 100-input
+  condition-A host diagnostic, Hit@1 rose from 0.25 to 0.41 while Candidate
+  Hit@100 stayed 0.66; the extra reads raised mean query latency from 2.04 s to
+  4.66 s. The README benchmark chart is ordered by score and omits the extra
+  Spotlight row (`src/discovery/content.rs`, `src/discovery/query_terms.rs`,
+  `src/discovery/similarity.rs`, `src/discovery/candidates.rs`,
+  `src/models/similar_file.rs`,
+  `documents/plans/dev/20261220-kaseifu-benchmark-content-rerank.md`).
+
+- **A Lean 4 model and proofs for the policy glob matcher (issue #73).**
+  `proofs/Glob.lean` models `repo_policy::glob` compilation, matching and
+  captures; the Rust implementation and the Lean model share
+  `proofs/glob-vectors.csv` so one side changing alone makes rows disagree.
+  `proofs/check.sh` runs the Lean check, and CI adds a separate `Proof (Lean)`
+  job; the product build and the existing quality gate do not depend on Lean
+  (`proofs/Glob.lean`, `proofs/check.sh`, `tests/proof_glob_vectors_test.rs`,
+  `.github/workflows/rust-quality.yml`).
 
 - **JSON Schema for every `--format json` document and `kaseifu schema <command>`
   (issue #71).** A script that reads kaseifu's JSON had only the prose tables in
