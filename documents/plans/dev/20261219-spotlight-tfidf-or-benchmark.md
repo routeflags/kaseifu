@@ -192,7 +192,6 @@ Spotlight index を有効化した直後で `mdfind` が遅く、timeout が発�
 - `src/benchmark/cli.rs`: `run --system` の説明・検証と parse テスト。
 - `src/benchmark/mod.rs`: module 追加。
 - `documents/reference/benchmark.md`: システム表と説明の更新。
-- `README.md`、`assets/trec-pilot-hit1-overview.svg`: `spotlight-tfidf-or` の guest 試行値（3/100、6/100 timeouts at 90s）を benchmark-only の注記付きで図と表に追加。
 - `.github/skills/spotlight-query-variant-evaluation/SKILL.md`: 手順 Skill を追加し、実装済みの `spotlight-tfidf-or` を参照するよう更新。
 - 検証: `cargo fmt --all -- --check`、
   `cargo clippy --all-targets --all-features -- -D warnings`、

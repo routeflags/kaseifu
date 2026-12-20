@@ -178,9 +178,9 @@ truth, and a scoring change cannot move it.
 The comparison below is condition A (one flat directory, `DOCNO` file names) of
 the frozen 100-input pilot: seed 42, candidate depth `K = 100`, macOS guest VM.
 It compares Kaseifu Discovery with BM25, TF-IDF, Spotlight and a seeded random
-baseline, plus the benchmark-only `spotlight-tfidf-or` query variant.
+baseline.
 
-![Hit@1 chart for the TREC Robust04-derived D2D pilot: BM25 44%, TF-IDF 40%, Spotlight 16%, Spotlight TF-IDF OR 3% (benchmark-only, 6/100 timeouts), Kaseifu Discovery using body terms 14%, and Random 0%.](assets/trec-pilot-hit1-overview.svg)
+![Hit@1 chart for the TREC Robust04-derived D2D pilot: BM25 44%, TF-IDF 40%, Spotlight 16%, Kaseifu Discovery using body terms 14%, and Random 0%.](assets/trec-pilot-hit1-overview.svg)
 
 | Method | Hit@1 | Information source |
 |---|---:|---|
@@ -188,17 +188,12 @@ baseline, plus the benchmark-only `spotlight-tfidf-or` query variant.
 | TF-IDF | 0.40 | Input and corpus body text (cosine similarity) |
 | Spotlight | 0.16 | Body terms against the Spotlight index |
 | Kaseifu Discovery | 0.14 | Target `<TEXT>` body terms under the #51 rule, over Spotlight candidates |
-| Spotlight TF-IDF OR (benchmark-only) | 0.03 | Target file path and raw body, TF-IDF top 3, OR over `kMDItemFSName` and `kMDItemTextContent`; guest attempt had 6/100 timeouts at 90s; not adopted |
 | Random | 0.00 | One seeded draw; no text |
 
 - **Read the information source column, not just the order.** BM25 and TF-IDF
   read every corpus body, Spotlight queries its own full-text index, and Discovery
   uses terms from the target body. These are end-to-end pipeline results, not
   retrieval quality under equal information.
-- **The benchmark-only `spotlight-tfidf-or` variant is not a product path.** Its
-  3/100 Hit@1 comes from the guest attempt with timeout 90s and 6/100 timeouts;
-  it was not adopted into Discovery. Specification and both guest attempts are in
-  [documents/plans/dev/20261219-spotlight-tfidf-or-benchmark.md](documents/plans/dev/20261219-spotlight-tfidf-or-benchmark.md).
 - **The product default** (body terms with a file-name fallback, no flag) found
   a known positive first on 14 of 100 condition-A inputs, with candidates for 25
   and none for 75; B, C and D measure 0.12, 0.13 and 0.13 with the same
